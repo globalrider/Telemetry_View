@@ -1,0 +1,1387 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MedEdge Lab — Patient Telemetry</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #eaf5f9;
+      --surface: #ffffff;
+      --surface-alt: #f5fafc;
+      --border: #d2e4ed;
+      --text: #141d24;
+      --text-muted: #4b5d6b;
+      --primary: #007c9d;
+      --primary-hover: #00637e;
+      --gold: #f1b016;
+      --ok-bg: #e3f5f0;
+      --ok-text: #00635a;
+      --ok-border: #99d5cc;
+      --alert-bg: #fdecec;
+      --alert-text: #a61d24;
+      --alert-border: #f5b3b6;
+      --warn-bg: #fef6df;
+      --warn-text: #7a5200;
+      --warn-border: #f3d27a;
+      --grid-line: #dfeef5;
+      --threshold: #dc3545;
+      --p101: #007c9d;
+      --p102: #00a6d6;
+      --p103: #d99b06;
+      --spo2: #0284c7;
+      --temp: #d97706;
+      --shadow: 0 4px 16px rgba(0, 82, 108, 0.08);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b161c;
+        --surface: #122129;
+        --surface-alt: #162933;
+        --border: #233f4d;
+        --text: #eaf3f7;
+        --text-muted: #98b4c2;
+        --primary: #19a2c4;
+        --primary-hover: #38bae0;
+        --gold: #f1b016;
+        --ok-bg: #0d2e2b;
+        --ok-text: #6ee7d8;
+        --ok-border: #195e56;
+        --alert-bg: #3b1417;
+        --alert-text: #f8a5a8;
+        --alert-border: #8b262b;
+        --warn-bg: #332709;
+        --warn-text: #fcd36a;
+        --warn-border: #785914;
+        --grid-line: #1e3542;
+        --threshold: #f87171;
+        --p101: #22b8dc;
+        --p102: #56ccf2;
+        --p103: #f1b016;
+        --spo2: #38bdf8;
+        --temp: #fbbf24;
+        --shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    @media (forced-colors: active) {
+      .card, .panel, .badge, .btn { border: 1px solid CanvasText; }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      min-height: 100vh;
+    }
+
+    main {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 24px 20px 44px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--primary);
+    }
+
+    h1 {
+      font-size: clamp(26px, 4vw, 34px);
+      margin: 4px 0 0;
+      line-height: 1.15;
+      color: var(--primary);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--primary);
+      display: inline-block;
+    }
+    .dot.paused { background: var(--text-muted); }
+    .dot.alert { background: var(--threshold); }
+
+    .nav-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: var(--shadow);
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .note {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border: 1px solid var(--warn-border);
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+      font-size: 13.5px;
+      font-weight: 500;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .vitals-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--accent, var(--primary));
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .card.is-alert {
+      background: color-mix(in oklab, var(--alert-bg) 40%, var(--surface));
+      border-color: var(--alert-border);
+      border-top-color: var(--threshold);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .patient-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 700;
+      font-size: 15px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: color-mix(in oklab, var(--accent, var(--primary)) 14%, var(--surface));
+      color: var(--text);
+      border: 1px solid color-mix(in oklab, var(--accent, var(--primary)) 35%, transparent);
+    }
+
+    .swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent, var(--primary));
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+
+    .badge.ok { background: var(--ok-bg); color: var(--ok-text); border-color: var(--ok-border); }
+    .badge.alert { background: var(--alert-bg); color: var(--alert-text); border-color: var(--alert-border); }
+    .badge.stale { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+
+    .value-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin: 4px 0 8px;
+    }
+
+    .value {
+      font-size: 36px;
+      font-weight: 750;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .unit {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .mini-vitals {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 10px 0 12px;
+      padding: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 12.5px;
+    }
+
+    .mini-vital span { color: var(--text-muted); display: block; font-size: 11px; }
+    .mini-vital strong { font-variant-numeric: tabular-nums; font-size: 14px; }
+
+    .meta {
+      margin: 4px 0 0;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .panel-title { margin: 0; font-size: 17px; font-weight: 700; }
+    .panel-sub { margin: 2px 0 0; font-size: 13px; color: var(--text-muted); }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:hover { border-color: var(--primary); }
+    .btn.active { background: var(--gold); border-color: var(--gold); color: #141d24; }
+    .btn.primary { background: var(--primary); border-color: var(--primary); color: #ffffff; }
+    .btn.danger { background: var(--alert-bg); color: var(--alert-text); border-color: var(--alert-border); }
+
+    select {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 10px;
+      border-radius: 8px;
+    }
+
+    .legend { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+
+    .legend-btn {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .legend-btn.off { opacity: 0.45; }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    svg.chart { width: 100%; height: 260px; display: block; overflow: visible; }
+    svg.chart.mini { height: 210px; }
+
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 12px;
+      min-width: 165px;
+      display: none;
+      z-index: 10;
+    }
+
+    .sim-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 14px;
+      margin-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .ble-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+
+    .ble-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .ble-box h3 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .ble-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+
+    .ble-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+    }
+
+    .ble-item.target {
+      border-color: var(--primary);
+      background: color-mix(in oklab, var(--primary) 8%, var(--surface));
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      color: var(--text-muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .hidden { display: none !important; }
+
+    footer {
+      color: var(--text-muted);
+      font-size: 13px;
+      text-align: center;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="topbar">
+      <div>
+        <div class="eyebrow">MedEdge / Engineering Lab</div>
+        <h1>Virtual Patient <span style="color:var(--gold)">Telemetry</span></h1>
+      </div>
+      <div class="status-pill">
+        <span class="dot" id="statusDot"></span>
+        <span id="status">Connecting to telemetry stream…</span>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" aria-label="Dashboard views">
+      <button class="tab-btn active" type="button" data-view="all">🏥 All Patients Overview</button>
+      <button class="tab-btn" type="button" data-view="P101"><span class="swatch" style="background:var(--p101)"></span> Patient P101</button>
+      <button class="tab-btn" type="button" data-view="P102"><span class="swatch" style="background:var(--p102)"></span> Patient P102</button>
+      <button class="tab-btn" type="button" data-view="P103"><span class="swatch" style="background:var(--p103)"></span> Patient P103</button>
+    </nav>
+
+    <div class="note" role="status">
+      <span aria-hidden="true">⚠️</span>
+      <span>Synthetic engineering data only. Not a medical device. Alerts trigger on HR &gt; 110 BPM, SpO₂ &lt; 93%, or Temp &gt; 38.0 °C.</span>
+    </div>
+
+    <!-- OVERVIEW VIEW -->
+    <div id="overviewView">
+      <div class="grid" id="patients"></div>
+
+      <section class="panel" aria-label="Telemetry graph and simulator">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Multi-Patient Heart Rate Telemetry (BPM)</h2>
+            <p class="panel-sub" id="modeSubtitle">Streaming live Kafka events from /api/status (last 40 samples per patient)</p>
+          </div>
+          <div class="controls">
+            <button class="btn active" id="btnLive" type="button">Live Kafka</button>
+            <button class="btn" id="btnSim" type="button">Telemetry Simulator</button>
+            <button class="btn" id="btnPause" type="button">⏸ Pause</button>
+            <select id="rateSelect" aria-label="Polling or simulation interval">
+              <option value="500">0.5s tick</option>
+              <option value="1000" selected>1.0s tick</option>
+              <option value="2000">2.0s tick</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="legend" id="legend"></div>
+
+        <div class="chart-wrap" id="chartWrap">
+          <svg class="chart" id="telemetryChart" viewBox="0 0 860 260" preserveAspectRatio="none" role="img" aria-label="Heart rate time-series graph"></svg>
+          <div class="tooltip" id="tooltip"></div>
+        </div>
+
+        <div class="sim-bar">
+          <div class="controls">
+            <span style="font-size:13px;font-weight:600;color:var(--text-muted)">Simulate Multi-Vital Alert Spike:</span>
+            <button class="btn danger" type="button" data-spike="P101">⚡ Spike P101</button>
+            <button class="btn danger" type="button" data-spike="P102">⚡ Spike P102</button>
+            <button class="btn danger" type="button" data-spike="P103">⚡ Spike P103</button>
+          </div>
+          <div class="controls">
+            <button class="btn" id="btnClear" type="button">Clear Graph</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="Bluetooth Low Energy">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Bluetooth Low Energy (BLE) — Sensor &amp; Offline Alert Fallback</h2>
+            <p class="panel-sub" id="bleSubtitle">Pair a real BLE device via Web Bluetooth (Chrome/Edge) to stream HR or receive offline alerts, or test with the simulated demo receiver.</p>
+          </div>
+          <div class="controls">
+            <span class="badge ok" id="bleStateBadge">● ONLINE · BLE STANDBY</span>
+            <button class="btn primary" id="btnPairBle" type="button">📡 Connect Real BLE Device</button>
+            <button class="btn" id="btnOfflineToggle" type="button">🔌 Offline Mode: OFF</button>
+            <button class="btn danger" id="btnTestBle" type="button">⚡ Test Offline + BLE Alert</button>
+          </div>
+        </div>
+
+        <div class="ble-grid">
+          <div class="ble-box">
+            <h3>BLE Connection &amp; Target</h3>
+            <div class="ble-list" id="bleDevices">
+              <div class="ble-item">
+                <div><strong>No physical BLE device paired</strong><div style="color:var(--text-muted);font-size:11px">Fallback: Simulated BLE Test Receiver (Demo)</div></div>
+                <span class="badge stale">DEMO READY</span>
+              </div>
+            </div>
+          </div>
+          <div class="ble-box">
+            <h3>BLE Alert &amp; Sensor Log</h3>
+            <div class="ble-list" id="bleLog">
+              <div class="ble-item"><span>Waiting for real BLE data or offline alert…</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- SEPARATE PATIENT DASHBOARD VIEW -->
+    <div id="patientView" class="hidden">
+      <div class="panel">
+        <div class="panel-header" style="margin-bottom:0">
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <button class="btn" id="btnBackOverview" type="button">← All Patients</button>
+            <span class="patient-tag" id="detailTag"><span class="swatch"></span><span id="detailId">P101</span></span>
+            <span class="badge ok" id="detailBadge">● ACTIVE</span>
+            <span class="meta" id="detailUpdated" style="margin:0">Last sample: —</span>
+          </div>
+          <div class="controls">
+            <button class="btn danger" id="btnDetailSpike" type="button">⚡ Inject Vital Spike</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="vitals-grid" id="detailVitals"></div>
+
+      <div class="charts-grid">
+        <section class="panel" style="margin-bottom:0">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Heart Rate (BPM)</h2>
+              <p class="panel-sub">Alert threshold: &gt; 110 BPM</p>
+            </div>
+          </div>
+          <div class="chart-wrap"><svg class="chart mini" id="chartHr" viewBox="0 0 420 210" preserveAspectRatio="none"></svg></div>
+        </section>
+
+        <section class="panel" style="margin-bottom:0">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Blood Oxygen — SpO₂ (%)</h2>
+              <p class="panel-sub">Alert threshold: &lt; 93%</p>
+            </div>
+          </div>
+          <div class="chart-wrap"><svg class="chart mini" id="chartSpo2" viewBox="0 0 420 210" preserveAspectRatio="none"></svg></div>
+        </section>
+
+        <section class="panel" style="margin-bottom:0">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Body Temperature (°C)</h2>
+              <p class="panel-sub">Alert threshold: &gt; 38.0 °C</p>
+            </div>
+          </div>
+          <div class="chart-wrap"><svg class="chart mini" id="chartTemp" viewBox="0 0 420 210" preserveAspectRatio="none"></svg></div>
+        </section>
+      </div>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Recent Multi-Vital Readings</h2>
+            <p class="panel-sub">Latest 10 samples for the selected patient</p>
+          </div>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>HR (BPM)</th>
+                <th>SpO₂ (%)</th>
+                <th>Temp (°C)</th>
+                <th>BP (mmHg)</th>
+                <th>RR (/min)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="detailTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <footer>Five-reading HR rolling average · HR, SpO₂, Temp, BP &amp; RR telemetry · separate patient dashboards &amp; simulator.</footer>
+  </main>
+
+  <script>
+    const PATIENT_IDS = ['P101', 'P102', 'P103'];
+    const COLORS = { P101: 'var(--p101)', P102: 'var(--p102)', P103: 'var(--p103)' };
+    const MAX_POINTS = 40;
+
+    let activeView = 'all'; // 'all' | 'P101' | 'P102' | 'P103'
+    let mode = 'live';      // 'live' | 'sim'
+    let paused = false;
+    let tickMs = 1000;
+    let timerId = null;
+    let visible = { P101: true, P102: true, P103: true };
+    let simState = {
+      tick: 0,
+      received: 0,
+      spikes: { P101: 0, P102: 0, P103: 0 },
+      series: { P101: [], P102: [], P103: [] }
+    };
+    let liveCache = { received: 0, patients: [] };
+
+    function getColorVar(id) { return COLORS[id] || 'var(--primary)'; }
+
+    function computeAverage(points) {
+      if (!points.length) return 0;
+      const slice = points.slice(-5);
+      return slice.reduce((acc, p) => acc + p.heartRate, 0) / slice.length;
+    }
+
+    function stepSimulator() {
+      simState.tick += 1;
+      const now = Date.now();
+      const patients = PATIENT_IDS.map((id, idx) => {
+        const spiked = simState.spikes[id] > 0;
+        if (spiked) simState.spikes[id] -= 1;
+        const autoAbnormal = id === 'P102' && simState.tick % 20 >= 15;
+        const abnormal = spiked || autoAbnormal;
+        const wave = Math.round(Math.sin((simState.tick + idx * 2) * 0.45) * 6);
+
+        const hr = abnormal ? 124 + Math.floor(Math.random() * 16) : 78 + wave + Math.floor(Math.random() * 6);
+        const spo2 = abnormal ? 88 + Math.floor(Math.random() * 5) : 96 + Math.floor(Math.random() * 4);
+        const temp = Number((abnormal ? 38.3 + Math.random() * 1.1 : 36.6 + Math.random() * 0.7).toFixed(1));
+        const rr = abnormal ? 24 + Math.floor(Math.random() * 6) : 14 + Math.floor(Math.random() * 5);
+        const bpSys = abnormal ? 146 + Math.floor(Math.random() * 18) : 114 + Math.floor(Math.random() * 12);
+        const bpDia = abnormal ? 92 + Math.floor(Math.random() * 10) : 73 + Math.floor(Math.random() * 9);
+        const demoAlert = hr > 110 || spo2 < 93 || temp > 38.0;
+
+        const arr = simState.series[id];
+        arr.push({
+          timestamp: now,
+          heartRate: hr,
+          spo2,
+          temperature: temp,
+          respiratoryRate: rr,
+          bpSystolic: bpSys,
+          bpDiastolic: bpDia,
+          demoAlert
+        });
+        if (arr.length > MAX_POINTS) arr.shift();
+        simState.received += 1;
+
+        return {
+          patientId: id,
+          heartRate: hr,
+          spo2,
+          temperature: temp,
+          respiratoryRate: rr,
+          bpSystolic: bpSys,
+          bpDiastolic: bpDia,
+          demoAlert,
+          timestamp: now,
+          stale: false,
+          average: computeAverage(arr),
+          history: arr.slice()
+        };
+      });
+      return { received: simState.received, patients };
+    }
+
+    async function fetchLive() {
+      const r = await fetch('/api/status');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const data = await r.json();
+      liveCache = data;
+      return data;
+    }
+
+    function setView(view) {
+      activeView = view;
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-view') === view);
+      });
+      document.getElementById('overviewView').classList.toggle('hidden', view !== 'all');
+      document.getElementById('patientView').classList.toggle('hidden', view === 'all');
+      if (view === 'all') history.replaceState(null, '', '#');
+      else history.replaceState(null, '', '#patient=' + view);
+      const current = mode === 'sim'
+        ? { received: simState.received, patients: PATIENT_IDS.map(pid => {
+            const arr = simState.series[pid];
+            const last = arr.at(-1) || {};
+            return {
+              patientId: pid,
+              heartRate: last.heartRate ?? 0,
+              spo2: last.spo2 ?? 0,
+              temperature: last.temperature ?? 0,
+              respiratoryRate: last.respiratoryRate ?? 0,
+              bpSystolic: last.bpSystolic ?? 0,
+              bpDiastolic: last.bpDiastolic ?? 0,
+              demoAlert: last.demoAlert ?? false,
+              timestamp: last.timestamp ?? Date.now(),
+              stale: false,
+              average: computeAverage(arr),
+              history: arr
+            };
+          }) }
+        : liveCache;
+      if (current.patients && current.patients.length) renderAll(current);
+    }
+
+    function statusBadgeInfo(p) {
+      if (p.stale) return { cls: 'badge stale', txt: '○ STALE' };
+      if (p.demoAlert) return { cls: 'badge alert', txt: '▲ ALERT' };
+      return { cls: 'badge ok', txt: '● ACTIVE' };
+    }
+
+    function renderCards(patients) {
+      const grid = document.getElementById('patients');
+      grid.replaceChildren();
+      for (const p of patients) {
+        const card = document.createElement('section');
+        const isAlert = !p.stale && p.demoAlert;
+        card.className = 'card' + (isAlert ? ' is-alert' : '');
+        card.style.setProperty('--accent', getColorVar(p.patientId));
+
+        const header = document.createElement('div');
+        header.className = 'card-header';
+        const tag = document.createElement('span');
+        tag.className = 'patient-tag';
+        const sw = document.createElement('span');
+        sw.className = 'swatch';
+        tag.append(sw, document.createTextNode(p.patientId));
+
+        const b = statusBadgeInfo(p);
+        const badge = document.createElement('span');
+        badge.className = b.cls;
+        badge.textContent = b.txt;
+        header.append(tag, badge);
+
+        const valRow = document.createElement('div');
+        valRow.className = 'value-row';
+        const val = document.createElement('span');
+        val.className = 'value';
+        val.textContent = p.heartRate;
+        const unit = document.createElement('span');
+        unit.className = 'unit';
+        unit.textContent = 'BPM';
+        valRow.append(val, unit);
+
+        const vitals = document.createElement('div');
+        vitals.className = 'mini-vitals';
+        vitals.innerHTML = `
+          <div class="mini-vital"><span>SpO₂</span><strong>${p.spo2 ?? '—'}%</strong></div>
+          <div class="mini-vital"><span>Temp</span><strong>${p.temperature ? Number(p.temperature).toFixed(1) : '—'} °C</strong></div>
+          <div class="mini-vital"><span>BP</span><strong>${p.bpSystolic ?? '—'}/${p.bpDiastolic ?? '—'}</strong></div>
+          <div class="mini-vital"><span>Resp Rate</span><strong>${p.respiratoryRate ?? '—'} /min</strong></div>
+        `;
+
+        const foot = document.createElement('div');
+        foot.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px';
+        const avg = document.createElement('span');
+        avg.className = 'meta';
+        avg.textContent = `5-pt avg: ${p.average.toFixed(1)} BPM`;
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'btn primary';
+        openBtn.textContent = 'Open Dashboard →';
+        openBtn.onclick = () => setView(p.patientId);
+        foot.append(avg, openBtn);
+
+        card.append(header, valRow, vitals, foot);
+        grid.append(card);
+      }
+    }
+
+    function renderLegend(patients) {
+      const legend = document.getElementById('legend');
+      legend.replaceChildren();
+      const ids = patients.length ? patients.map(p => p.patientId) : PATIENT_IDS;
+      for (const id of ids) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'legend-btn' + (visible[id] === false ? ' off' : '');
+        const sw = document.createElement('span');
+        sw.className = 'swatch';
+        sw.style.background = getColorVar(id);
+        btn.append(sw, document.createTextNode(id));
+        btn.onclick = () => {
+          visible[id] = visible[id] === false;
+          renderAll(mode === 'sim' ? { received: simState.received, patients: PATIENT_IDS.map(pid => ({
+            patientId: pid,
+            heartRate: simState.series[pid].at(-1)?.heartRate ?? 0,
+            spo2: simState.series[pid].at(-1)?.spo2 ?? 0,
+            temperature: simState.series[pid].at(-1)?.temperature ?? 0,
+            respiratoryRate: simState.series[pid].at(-1)?.respiratoryRate ?? 0,
+            bpSystolic: simState.series[pid].at(-1)?.bpSystolic ?? 0,
+            bpDiastolic: simState.series[pid].at(-1)?.bpDiastolic ?? 0,
+            demoAlert: simState.series[pid].at(-1)?.demoAlert ?? false,
+            timestamp: simState.series[pid].at(-1)?.timestamp ?? Date.now(),
+            stale: false,
+            average: computeAverage(simState.series[pid]),
+            history: simState.series[pid]
+          })) } : liveCache);
+        };
+        legend.append(btn);
+      }
+    }
+
+    function renderOverviewChart(patients) {
+      const svg = document.getElementById('telemetryChart');
+      const W = 860, H = 260;
+      const pad = { top: 18, right: 20, bottom: 26, left: 44 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+      const minY = 50, maxY = 160;
+      const xFor = (i, len) => pad.left + (len <= 1 ? plotW : (i / (len - 1)) * plotW);
+      const yFor = (v) => pad.top + plotH - ((Math.max(minY, Math.min(maxY, v)) - minY) / (maxY - minY)) * plotH;
+      const ns = 'http://www.w3.org/2000/svg';
+      const el = (tag, attrs = {}) => {
+        const n = document.createElementNS(ns, tag);
+        for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+        return n;
+      };
+      svg.replaceChildren();
+
+      for (const bpm of [60, 80, 100, 120, 140, 160]) {
+        const y = yFor(bpm);
+        svg.append(el('line', { x1: pad.left, y1: y, x2: W - pad.right, y2: y, stroke: 'var(--grid-line)', 'stroke-width': 1 }));
+        const lbl = el('text', { x: pad.left - 8, y: y + 4, 'text-anchor': 'end', fill: 'var(--text-muted)', 'font-size': 11 });
+        lbl.textContent = bpm;
+        svg.append(lbl);
+      }
+
+      const threshY = yFor(110);
+      svg.append(el('line', { x1: pad.left, y1: threshY, x2: W - pad.right, y2: threshY, stroke: 'var(--threshold)', 'stroke-width': 1.5, 'stroke-dasharray': '6 5' }));
+      const tLbl = el('text', { x: W - pad.right - 4, y: threshY - 6, 'text-anchor': 'end', fill: 'var(--threshold)', 'font-size': 11, 'font-weight': 700 });
+      tLbl.textContent = 'HR Alert (110 BPM)';
+      svg.append(tLbl);
+
+      const visiblePatients = patients.filter(p => visible[p.patientId] !== false && p.history && p.history.length);
+      for (const p of visiblePatients) {
+        const pts = p.history;
+        const color = getColorVar(p.patientId);
+        const coords = pts.map((pt, i) => [xFor(i, pts.length), yFor(pt.heartRate), pt]);
+        if (coords.length > 1) {
+          const dLine = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c[0].toFixed(1)},${c[1].toFixed(1)}`).join(' ');
+          const dArea = `${dLine} L${coords.at(-1)[0].toFixed(1)},${(pad.top + plotH).toFixed(1)} L${coords[0][0].toFixed(1)},${(pad.top + plotH).toFixed(1)} Z`;
+          svg.append(el('path', { d: dArea, fill: color, 'fill-opacity': 0.10 }));
+          svg.append(el('path', { d: dLine, fill: 'none', stroke: color, 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
+        }
+        for (const [cx, cy, pt] of coords) {
+          svg.append(el('circle', {
+            cx: cx.toFixed(1), cy: cy.toFixed(1),
+            r: pt.demoAlert ? 4.2 : 2.8,
+            fill: pt.demoAlert ? 'var(--threshold)' : color,
+            stroke: 'var(--surface)', 'stroke-width': 1.1
+          }));
+        }
+      }
+
+      const wrap = document.getElementById('chartWrap');
+      const tooltip = document.getElementById('tooltip');
+      svg.onmousemove = (ev) => {
+        if (!visiblePatients.length) return;
+        const rect = svg.getBoundingClientRect();
+        const relX = ((ev.clientX - rect.left) / rect.width) * W;
+        const ratio = Math.max(0, Math.min(1, (relX - pad.left) / plotW));
+        const lines = [];
+        let sampleTime = '';
+        for (const p of visiblePatients) {
+          const pt = p.history[Math.round(ratio * (p.history.length - 1))];
+          if (!pt) continue;
+          if (!sampleTime) sampleTime = new Date(pt.timestamp).toLocaleTimeString();
+          lines.push(`<div style="display:flex;justify-content:space-between;gap:10px;margin-top:3px">
+            <strong style="color:${getColorVar(p.patientId)}">${p.patientId}</strong>
+            <span>${pt.heartRate} BPM · ${pt.spo2 ?? '—'}% · ${pt.temperature ? Number(pt.temperature).toFixed(1) : '—'}°C</span>
+          </div>`);
+        }
+        if (!lines.length) return;
+        tooltip.innerHTML = `<div style="color:var(--text-muted);font-weight:600">${sampleTime}</div>` + lines.join('');
+        tooltip.style.display = 'block';
+        tooltip.style.left = Math.min(wrap.clientWidth - 220, Math.max(12, ev.clientX - wrap.getBoundingClientRect().left + 12)) + 'px';
+        tooltip.style.top = '14px';
+      };
+      svg.onmouseleave = () => { tooltip.style.display = 'none'; };
+    }
+
+    function renderSingleChart(svgId, pts, valueFn, { minY, maxY, ticks, threshold, color, isAlertFn }) {
+      const svg = document.getElementById(svgId);
+      const W = 420, H = 210;
+      const pad = { top: 14, right: 14, bottom: 22, left: 40 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+      const xFor = (i, len) => pad.left + (len <= 1 ? plotW : (i / (len - 1)) * plotW);
+      const yFor = (v) => pad.top + plotH - ((Math.max(minY, Math.min(maxY, v)) - minY) / (maxY - minY)) * plotH;
+      const ns = 'http://www.w3.org/2000/svg';
+      const el = (tag, attrs = {}) => {
+        const n = document.createElementNS(ns, tag);
+        for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+        return n;
+      };
+      svg.replaceChildren();
+
+      for (const t of ticks) {
+        const y = yFor(t);
+        svg.append(el('line', { x1: pad.left, y1: y, x2: W - pad.right, y2: y, stroke: 'var(--grid-line)', 'stroke-width': 1 }));
+        const lbl = el('text', { x: pad.left - 6, y: y + 4, 'text-anchor': 'end', fill: 'var(--text-muted)', 'font-size': 10.5 });
+        lbl.textContent = t;
+        svg.append(lbl);
+      }
+
+      if (threshold !== undefined) {
+        const ty = yFor(threshold);
+        svg.append(el('line', { x1: pad.left, y1: ty, x2: W - pad.right, y2: ty, stroke: 'var(--threshold)', 'stroke-width': 1.4, 'stroke-dasharray': '5 4' }));
+      }
+
+      if (!pts || !pts.length) return;
+      const coords = pts.map((pt, i) => [xFor(i, pts.length), yFor(valueFn(pt)), pt]);
+      if (coords.length > 1) {
+        const dLine = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c[0].toFixed(1)},${c[1].toFixed(1)}`).join(' ');
+        const dArea = `${dLine} L${coords.at(-1)[0].toFixed(1)},${(pad.top + plotH).toFixed(1)} L${coords[0][0].toFixed(1)},${(pad.top + plotH).toFixed(1)} Z`;
+        svg.append(el('path', { d: dArea, fill: color, 'fill-opacity': 0.12 }));
+        svg.append(el('path', { d: dLine, fill: 'none', stroke: color, 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
+      }
+      for (const [cx, cy, pt] of coords) {
+        const bad = isAlertFn(pt);
+        svg.append(el('circle', {
+          cx: cx.toFixed(1), cy: cy.toFixed(1),
+          r: bad ? 4 : 2.5,
+          fill: bad ? 'var(--threshold)' : color,
+          stroke: 'var(--surface)', 'stroke-width': 1
+        }));
+      }
+    }
+
+    function renderPatientDetail(patients) {
+      const p = patients.find(x => x.patientId === activeView);
+      if (!p) return;
+
+      const tag = document.getElementById('detailTag');
+      tag.style.setProperty('--accent', getColorVar(p.patientId));
+      document.getElementById('detailId').textContent = p.patientId;
+      const b = statusBadgeInfo(p);
+      const badge = document.getElementById('detailBadge');
+      badge.className = b.cls;
+      badge.textContent = b.txt;
+      document.getElementById('detailUpdated').textContent = 'Last sample: ' + new Date(p.timestamp).toLocaleTimeString();
+
+      const vitalCards = [
+        { label: 'Heart Rate', value: p.heartRate, unit: 'BPM', range: 'Normal: 60–100 BPM', alert: p.heartRate > 110, accent: getColorVar(p.patientId) },
+        { label: 'Blood Oxygen (SpO₂)', value: p.spo2 ?? '—', unit: '%', range: 'Normal: 95–100 %', alert: p.spo2 > 0 && p.spo2 < 93, accent: 'var(--spo2)' },
+        { label: 'Temperature', value: p.temperature ? Number(p.temperature).toFixed(1) : '—', unit: '°C', range: 'Normal: 36.1–37.5 °C', alert: p.temperature > 38.0, accent: 'var(--temp)' },
+        { label: 'Blood Pressure', value: `${p.bpSystolic ?? '—'}/${p.bpDiastolic ?? '—'}`, unit: 'mmHg', range: 'Normal: 120/80 mmHg', alert: p.bpSystolic > 140, accent: 'var(--primary)' },
+        { label: 'Respiratory Rate', value: p.respiratoryRate ?? '—', unit: 'br/min', range: 'Normal: 12–20 br/min', alert: p.respiratoryRate > 22, accent: 'var(--p103)' }
+      ];
+
+      const vitalsGrid = document.getElementById('detailVitals');
+      vitalsGrid.replaceChildren();
+      for (const v of vitalCards) {
+        const card = document.createElement('section');
+        card.className = 'card' + (v.alert ? ' is-alert' : '');
+        card.style.setProperty('--accent', v.accent);
+        card.innerHTML = `
+          <div style="font-size:12.5px;font-weight:700;color:var(--text-muted)">${v.label}</div>
+          <div class="value-row"><span class="value">${v.value}</span><span class="unit">${v.unit}</span></div>
+          <div class="meta">${v.range}</div>
+        `;
+        vitalsGrid.append(card);
+      }
+
+      const pts = p.history || [];
+      renderSingleChart('chartHr', pts, pt => pt.heartRate, {
+        minY: 50, maxY: 160, ticks: [60, 80, 100, 120, 140], threshold: 110,
+        color: getColorVar(p.patientId), isAlertFn: pt => pt.heartRate > 110
+      });
+      renderSingleChart('chartSpo2', pts, pt => pt.spo2 || 98, {
+        minY: 82, maxY: 100, ticks: [85, 90, 95, 100], threshold: 93,
+        color: 'var(--spo2)', isAlertFn: pt => pt.spo2 > 0 && pt.spo2 < 93
+      });
+      renderSingleChart('chartTemp', pts, pt => pt.temperature || 36.8, {
+        minY: 35.5, maxY: 40.5, ticks: [36, 37, 38, 39, 40], threshold: 38.0,
+        color: 'var(--temp)', isAlertFn: pt => pt.temperature > 38.0
+      });
+
+      const tbody = document.getElementById('detailTableBody');
+      tbody.replaceChildren();
+      for (const pt of pts.slice(-10).reverse()) {
+        const tr = document.createElement('tr');
+        const st = pt.demoAlert ? '<span class="badge alert">▲ ALERT</span>' : '<span class="badge ok">● NORMAL</span>';
+        tr.innerHTML = `
+          <td>${new Date(pt.timestamp).toLocaleTimeString()}</td>
+          <td><strong>${pt.heartRate}</strong></td>
+          <td>${pt.spo2 ?? '—'}%</td>
+          <td>${pt.temperature ? Number(pt.temperature).toFixed(1) : '—'} °C</td>
+          <td>${pt.bpSystolic ?? '—'}/${pt.bpDiastolic ?? '—'}</td>
+          <td>${pt.respiratoryRate ?? '—'}</td>
+          <td>${st}</td>
+        `;
+        tbody.append(tr);
+      }
+    }
+
+    // --- BLE (Web Bluetooth + Simulated Demo Fallback) ---
+    let simulatedOffline = false;
+    let pairedBle = null; // { name, device, writableChar, hrChar }
+    let lastBleDispatch = {};
+    let bleLogs = [];
+
+    function updateBleBadge(isOffline, scanning = false) {
+      const badge = document.getElementById('bleStateBadge');
+      if (scanning) {
+        badge.className = 'badge alert';
+        badge.textContent = '📡 SENDING BLE ALERT';
+      } else if (isOffline) {
+        badge.className = 'badge stale';
+        badge.textContent = pairedBle ? `🔌 OFFLINE · ${pairedBle.name}` : '🔌 OFFLINE · DEMO FALLBACK';
+      } else {
+        badge.className = 'badge ok';
+        badge.textContent = pairedBle ? `● CONNECTED · ${pairedBle.name}` : '● ONLINE · BLE STANDBY';
+      }
+    }
+
+    function addBleLog(title, detail, badgeText = '✓ SENT', badgeCls = 'badge ok') {
+      bleLogs.unshift({ title, detail, badgeText, badgeCls });
+      if (bleLogs.length > 8) bleLogs.pop();
+      const el = document.getElementById('bleLog');
+      el.replaceChildren();
+      for (const item of bleLogs) {
+        const row = document.createElement('div');
+        row.className = 'ble-item';
+        row.innerHTML = `<div><strong>${item.title}</strong><div style="color:var(--text-muted);font-size:11px">${item.detail}</div></div><span class="${item.badgeCls}">${item.badgeText}</span>`;
+        el.append(row);
+      }
+    }
+
+    function renderBleTarget(name, info, badgeText, isTarget = true) {
+      const el = document.getElementById('bleDevices');
+      el.innerHTML = `<div class="ble-item ${isTarget ? 'target' : ''}">
+        <div><strong>${name}</strong><div style="color:var(--text-muted);font-size:11px">${info}</div></div>
+        <span class="badge ${isTarget ? 'ok' : 'stale'}">${badgeText}</span>
+      </div>`;
+    }
+
+    function parseHeartRateMeasurement(value) {
+      const flags = value.getUint8(0);
+      const is16Bit = (flags & 0x01) !== 0;
+      return is16Bit ? value.getUint16(1, true) : value.getUint8(1);
+    }
+
+    async function dispatchBleAlert(patient) {
+      const now = Date.now();
+      if (now - (lastBleDispatch[patient.patientId] || 0) < 5000) return;
+      lastBleDispatch[patient.patientId] = now;
+      updateBleBadge(true, true);
+
+      if (pairedBle && pairedBle.writableChar) {
+        try {
+          const payload = new TextEncoder().encode(JSON.stringify({
+            p: patient.patientId,
+            hr: patient.heartRate,
+            spo2: patient.spo2,
+            temp: patient.temperature,
+            offline: true
+          }));
+          await pairedBle.writableChar.writeValue(payload);
+          addBleLog(
+            `${patient.patientId} (${patient.heartRate} BPM) → ${pairedBle.name}`,
+            `${new Date().toLocaleTimeString()} · WEB_BLUETOOTH (Real GATT Write)`
+          );
+          updateBleBadge(true, false);
+          return;
+        } catch (err) {
+          addBleLog(
+            `GATT Write failed on ${pairedBle.name}`,
+            `${new Date().toLocaleTimeString()} · ${err.message}`,
+            'WRITE ERR',
+            'badge alert'
+          );
+        }
+      } else if (pairedBle && !pairedBle.writableChar) {
+        addBleLog(
+          `${pairedBle.name} has no writable GATT characteristic`,
+          `${new Date().toLocaleTimeString()} · Open nRF Connect GATT Server on phone`,
+          'NO WRITE CHAR',
+          'badge stale'
+        );
+        setTimeout(() => updateBleBadge(true, false), 500);
+        return;
+      }
+
+      if (!pairedBle) {
+        renderBleTarget(
+          'Simulated BLE Test Receiver (Demo)',
+          'Software-only fallback (no physical BLE adapter/GATT server paired)',
+          'SIMULATED',
+          false
+        );
+      }
+      addBleLog(
+        `${patient.patientId} (${patient.heartRate} BPM, SpO₂ ${patient.spo2 ?? '—'}%) → Demo Receiver`,
+        `${new Date().toLocaleTimeString()} · SIMULATED_BLE_FALLBACK`,
+        'SIMULATED',
+        'badge stale'
+      );
+      setTimeout(() => updateBleBadge(true, false), 500);
+    }
+
+    function checkBleFallback(patients, isOffline) {
+      updateBleBadge(isOffline, false);
+      if (!isOffline) return;
+      for (const p of patients) {
+        if (p.demoAlert || p.heartRate > 110 || (p.spo2 > 0 && p.spo2 < 93) || p.temperature > 38.0) {
+          dispatchBleAlert(p);
+        }
+      }
+    }
+
+    document.getElementById('btnPairBle').onclick = async () => {
+      if (!navigator.bluetooth) {
+        document.getElementById('bleSubtitle').textContent =
+          'Web Bluetooth is not supported in this browser (use Chrome/Edge on localhost).';
+        return;
+      }
+      try {
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [
+            'heart_rate',
+            'health_thermometer',
+            'pulse_oximeter',
+            'battery_service',
+            'alert_notification',
+            'immediate_alert',
+            '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+            '0000ffe0-0000-1000-8000-00805f9b34fb'
+          ]
+        });
+        const server = await device.gatt.connect();
+        let writableChar = null;
+        let hrChar = null;
+        let services = [];
+        let svcError = '';
+        try {
+          services = await server.getPrimaryServices();
+        } catch (e) { svcError = e.message; }
+        const foundSvcs = services.map(s => s.uuid.slice(4, 8)).join(', ') || (svcError ? 'err: ' + svcError : 'none');
+        for (const svc of services) {
+          const chars = await svc.getCharacteristics();
+          for (const c of chars) {
+            if (!writableChar && (c.properties.write || c.properties.writeWithoutResponse)) {
+              writableChar = c;
+            }
+            if (c.uuid.includes('2a37') && c.properties.notify) {
+              hrChar = c;
+            }
+          }
+        }
+        pairedBle = { name: device.name || 'Real BLE Device', device, writableChar, hrChar };
+        const caps = [hrChar ? 'HR Notify' : null, writableChar ? 'GATT Write' : null].filter(Boolean).join(' + ');
+        if (!writableChar && !hrChar) {
+          renderBleTarget(
+            pairedBle.name,
+            `Connected (services: ${foundSvcs}) — NO writable GATT characteristic found`,
+            'NO GATT CHAR',
+            false
+          );
+          addBleLog(
+            `Paired ${pairedBle.name} (services: ${foundSvcs})`,
+            `${new Date().toLocaleTimeString()} · Add a Write characteristic in nRF Connect (0x1811 / 0x1802 / Nordic UART)`,
+            'NO WRITE',
+            'badge stale'
+          );
+        } else {
+          renderBleTarget(pairedBle.name, `Real Web Bluetooth GATT (${caps})`, 'CONNECTED', true);
+          addBleLog(`Paired ${pairedBle.name}`, `${new Date().toLocaleTimeString()} · WEB_BLUETOOTH (${caps})`, 'PAIRED', 'badge ok');
+        }
+        updateBleBadge(simulatedOffline, false);
+
+        if (hrChar) {
+          await hrChar.startNotifications();
+          hrChar.addEventListener('characteristicvaluechanged', (ev) => {
+            const hr = parseHeartRateMeasurement(ev.target.value);
+            if (mode !== 'sim') setMode('sim');
+            const arr = simState.series.P101;
+            const now = Date.now();
+            arr.push({
+              timestamp: now, heartRate: hr, spo2: 98, temperature: 36.8,
+              respiratoryRate: 16, bpSystolic: 118, bpDiastolic: 76, demoAlert: hr > 110
+            });
+            if (arr.length > MAX_POINTS) arr.shift();
+            addBleLog(`Live BLE HR: ${hr} BPM → P101`, `${new Date().toLocaleTimeString()} · WEB_BLUETOOTH Notify`, 'LIVE HR', 'badge ok');
+          });
+        }
+      } catch (err) {
+        document.getElementById('bleSubtitle').textContent =
+          'BLE pairing cancelled or unavailable (' + err.message + ').';
+      }
+    };
+
+    document.getElementById('btnOfflineToggle').onclick = () => {
+      simulatedOffline = !simulatedOffline;
+      const btn = document.getElementById('btnOfflineToggle');
+      btn.textContent = simulatedOffline ? '🔌 Offline Mode: ON' : '🔌 Offline Mode: OFF';
+      btn.classList.toggle('danger', simulatedOffline);
+      tick();
+    };
+
+    document.getElementById('btnTestBle').onclick = () => {
+      simulatedOffline = true;
+      const btn = document.getElementById('btnOfflineToggle');
+      btn.textContent = '🔌 Offline Mode: ON';
+      btn.classList.add('danger');
+      if (activeView !== 'all') setView('all');
+      if (mode !== 'sim') setMode('sim');
+      simState.spikes.P102 = 4;
+      lastBleDispatch.P102 = 0;
+      if (paused) { paused = false; document.getElementById('btnPause').textContent = '⏸ Pause'; }
+      tick();
+    };
+
+    function renderAll(data) {
+      const patients = data.patients || [];
+      const hasAlert = patients.some(p => !p.stale && p.demoAlert);
+      const allStale = patients.length > 0 && patients.every(p => p.stale);
+      const isOffline = simulatedOffline || allStale;
+      const dot = document.getElementById('statusDot');
+      dot.className = 'dot' + (paused ? ' paused' : (hasAlert || isOffline) ? ' alert' : '');
+      const prefix = mode === 'sim' ? 'Simulator' : 'Live Kafka';
+      document.getElementById('status').textContent =
+        `${prefix} · ${data.received ?? 0} events` + (isOffline ? ' · OFFLINE' : '') + (paused ? ' (Paused)' : '');
+
+      if (activeView === 'all') {
+        renderCards(patients);
+        renderLegend(patients);
+        renderOverviewChart(patients);
+      } else {
+        renderPatientDetail(patients);
+      }
+      checkBleFallback(patients, isOffline);
+    }
+
+    async function tick() {
+      if (paused) return;
+      try {
+        const data = mode === 'sim' ? stepSimulator() : await fetchLive();
+        renderAll(data);
+      } catch (err) {
+        document.getElementById('statusDot').className = 'dot alert';
+        document.getElementById('status').textContent = 'Backend unreachable (OFFLINE) — BLE fallback active';
+        checkBleFallback(liveCache.patients || [], true);
+      }
+    }
+
+    function restartTimer() {
+      if (timerId) clearInterval(timerId);
+      timerId = setInterval(tick, tickMs);
+    }
+
+    function setMode(nextMode) {
+      mode = nextMode;
+      document.getElementById('btnLive').classList.toggle('active', mode === 'live');
+      document.getElementById('btnSim').classList.toggle('active', mode === 'sim');
+      document.getElementById('modeSubtitle').textContent = mode === 'sim'
+        ? 'Running in-browser synthetic multi-vital simulator (with spike injection)'
+        : 'Streaming live Kafka events from /api/status (last 40 samples per patient)';
+      if (mode === 'sim' && simState.series.P101.length === 0) {
+        for (let i = 0; i < 10; i++) stepSimulator();
+      }
+      tick();
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.onclick = () => setView(btn.getAttribute('data-view'));
+    });
+    document.getElementById('btnBackOverview').onclick = () => setView('all');
+    document.getElementById('btnLive').onclick = () => setMode('live');
+    document.getElementById('btnSim').onclick = () => setMode('sim');
+    document.getElementById('btnPause').onclick = () => {
+      paused = !paused;
+      document.getElementById('btnPause').textContent = paused ? '▶ Resume' : '⏸ Pause';
+      if (!paused) tick();
+    };
+    document.getElementById('rateSelect').onchange = (e) => {
+      tickMs = Number(e.target.value);
+      restartTimer();
+    };
+    document.getElementById('btnClear').onclick = () => {
+      if (mode === 'sim') {
+        simState.series = { P101: [], P102: [], P103: [] };
+        renderOverviewChart([]);
+      } else {
+        for (const p of liveCache.patients || []) p.history = [];
+        renderOverviewChart(liveCache.patients || []);
+      }
+    };
+
+    function triggerSpike(id) {
+      if (mode !== 'sim') setMode('sim');
+      simState.spikes[id] = 4;
+      if (paused) { paused = false; document.getElementById('btnPause').textContent = '⏸ Pause'; }
+      tick();
+    }
+
+    document.querySelectorAll('[data-spike]').forEach(btn => {
+      btn.onclick = () => triggerSpike(btn.getAttribute('data-spike'));
+    });
+    document.getElementById('btnDetailSpike').onclick = () => {
+      if (activeView !== 'all') triggerSpike(activeView);
+    };
+
+    const hashMatch = location.hash.match(/patient=(P\d+)/);
+    if (hashMatch && PATIENT_IDS.includes(hashMatch[1])) setView(hashMatch[1]);
+
+    tick();
+    restartTimer();
+  </script>
+</body>
+</html>
