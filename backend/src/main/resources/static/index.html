@@ -1,76 +1,54 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MedEdge Lab — Patient Telemetry</title>
+  <title>Clinical Ward Monitor — Patient Telemetry</title>
   <style>
     :root {
-      color-scheme: light dark;
-      --bg: #eaf5f9;
+      color-scheme: light;
+      --bg: #f4f7fb;
       --surface: #ffffff;
-      --surface-alt: #f5fafc;
-      --border: #d2e4ed;
-      --text: #141d24;
-      --text-muted: #4b5d6b;
-      --primary: #007c9d;
-      --primary-hover: #00637e;
-      --gold: #f1b016;
-      --ok-bg: #e3f5f0;
-      --ok-text: #00635a;
-      --ok-border: #99d5cc;
-      --alert-bg: #fdecec;
-      --alert-text: #a61d24;
-      --alert-border: #f5b3b6;
-      --warn-bg: #fef6df;
-      --warn-text: #7a5200;
-      --warn-border: #f3d27a;
-      --grid-line: #dfeef5;
-      --threshold: #dc3545;
-      --p101: #007c9d;
-      --p102: #00a6d6;
-      --p103: #d99b06;
+      --surface-alt: #f8fafc;
+      --border: #dce6f2;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --primary: #0369a1;
+      --primary-hover: #075985;
+      --gold: #0ea5e9;
+      --ok-bg: #ecfdf5;
+      --ok-text: #047857;
+      --ok-border: #a7f3d0;
+      --alert-bg: #fef2f2;
+      --alert-text: #b91c1c;
+      --alert-border: #fecaca;
+      --warn-bg: #fffbeb;
+      --warn-text: #b45309;
+      --warn-border: #fde68a;
+      --grid-line: #e2e8f0;
+      --threshold: #dc2626;
+      --p101: #0369a1;
+      --p102: #0284c7;
+      --p103: #0d9488;
       --spo2: #0284c7;
       --temp: #d97706;
-      --shadow: 0 4px 16px rgba(0, 82, 108, 0.08);
-    }
-
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #0b161c;
-        --surface: #122129;
-        --surface-alt: #162933;
-        --border: #233f4d;
-        --text: #eaf3f7;
-        --text-muted: #98b4c2;
-        --primary: #19a2c4;
-        --primary-hover: #38bae0;
-        --gold: #f1b016;
-        --ok-bg: #0d2e2b;
-        --ok-text: #6ee7d8;
-        --ok-border: #195e56;
-        --alert-bg: #3b1417;
-        --alert-text: #f8a5a8;
-        --alert-border: #8b262b;
-        --warn-bg: #332709;
-        --warn-text: #fcd36a;
-        --warn-border: #785914;
-        --grid-line: #1e3542;
-        --threshold: #f87171;
-        --p101: #22b8dc;
-        --p102: #56ccf2;
-        --p103: #f1b016;
-        --spo2: #38bdf8;
-        --temp: #fbbf24;
-        --shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
-      }
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
     }
 
     @media (forced-colors: active) {
-      .card, .panel, .badge, .btn { border: 1px solid CanvasText; }
+
+      .card,
+      .panel,
+      .badge,
+      .btn {
+        border: 1px solid CanvasText;
+      }
     }
 
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+    }
 
     body {
       margin: 0;
@@ -81,9 +59,9 @@
     }
 
     main {
-      max-width: 1160px;
-      margin: 0 auto;
-      padding: 24px 20px 44px;
+      max-width: none;
+      margin: 0;
+      padding: 12px 18px 28px;
     }
 
     .topbar {
@@ -130,8 +108,14 @@
       background: var(--primary);
       display: inline-block;
     }
-    .dot.paused { background: var(--text-muted); }
-    .dot.alert { background: var(--threshold); }
+
+    .dot.paused {
+      background: var(--text-muted);
+    }
+
+    .dot.alert {
+      background: var(--threshold);
+    }
 
     .nav-tabs {
       display: flex;
@@ -167,14 +151,16 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      background: var(--warn-bg);
-      color: var(--warn-text);
-      border: 1px solid var(--warn-border);
+      background: var(--surface);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
       padding: 10px 14px;
       border-radius: 10px;
       margin-bottom: 18px;
       font-size: 13.5px;
       font-weight: 500;
+      box-shadow: var(--shadow);
     }
 
     .grid {
@@ -182,6 +168,105 @@
       grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
       gap: 16px;
       margin-bottom: 20px;
+    }
+
+    .overview-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.75fr) minmax(320px, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .overview-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .overview-main .grid {
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .overview-main .card {
+      padding: 8px 12px;
+      border-radius: 10px;
+    }
+
+    .overview-main .card-header { margin-bottom: 4px; }
+    .overview-main .patient-tag { font-size: 13px; padding: 2px 8px; }
+    .overview-main .badge { font-size: 10.5px; padding: 2px 7px; }
+    .overview-main .value-row { margin: 0 0 4px; }
+    .overview-main .value { font-size: 22px; line-height: 1; }
+    .overview-main .unit { font-size: 11.5px; }
+    .overview-main .mini-vitals { grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 4px 0 6px; padding: 5px 6px; font-size: 11px; }
+    .overview-main .mini-vital span { font-size: 9.5px; }
+    .overview-main .mini-vital strong { font-size: 11.5px; }
+    .overview-main .meta { font-size: 11px; }
+    .overview-main .card .btn { padding: 3px 8px; font-size: 11px; }
+
+    .sos-sidebar {
+      position: sticky;
+      top: 12px;
+      margin-bottom: 0;
+      padding: 18px;
+      min-height: calc(100vh - 24px);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sos-sidebar .panel-title { font-size: 18px; }
+
+    .sos-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+      min-height: calc(100vh - 170px);
+      max-height: calc(100vh - 150px);
+      overflow-y: auto;
+    }
+
+    .sos-notif {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--ok-border);
+      border-radius: 12px;
+      padding: 16px 14px;
+      font-size: 13.5px;
+    }
+
+    .sos-notif.is-active {
+      background: var(--alert-bg);
+      border-color: var(--alert-border);
+      border-left-color: var(--threshold);
+    }
+
+    .sos-notif.is-ack {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      border-left-color: var(--gold);
+    }
+
+    .sos-notif-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .sos-notif-vitals {
+      font-size: 15px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 4px;
+    }
+
+    .sos-notif-reason {
+      font-size: 13px;
+      color: var(--text-muted);
     }
 
     .vitals-grid {
@@ -251,9 +336,23 @@
       border: 1px solid transparent;
     }
 
-    .badge.ok { background: var(--ok-bg); color: var(--ok-text); border-color: var(--ok-border); }
-    .badge.alert { background: var(--alert-bg); color: var(--alert-text); border-color: var(--alert-border); }
-    .badge.stale { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+    .badge.ok {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border-color: var(--ok-border);
+    }
+
+    .badge.alert {
+      background: var(--alert-bg);
+      color: var(--alert-text);
+      border-color: var(--alert-border);
+    }
+
+    .badge.stale {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border-color: var(--warn-border);
+    }
 
     .value-row {
       display: flex;
@@ -287,8 +386,16 @@
       font-size: 12.5px;
     }
 
-    .mini-vital span { color: var(--text-muted); display: block; font-size: 11px; }
-    .mini-vital strong { font-variant-numeric: tabular-nums; font-size: 14px; }
+    .mini-vital span {
+      color: var(--text-muted);
+      display: block;
+      font-size: 11px;
+    }
+
+    .mini-vital strong {
+      font-variant-numeric: tabular-nums;
+      font-size: 14px;
+    }
 
     .meta {
       margin: 4px 0 0;
@@ -315,10 +422,24 @@
       margin-bottom: 14px;
     }
 
-    .panel-title { margin: 0; font-size: 17px; font-weight: 700; }
-    .panel-sub { margin: 2px 0 0; font-size: 13px; color: var(--text-muted); }
+    .panel-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
 
-    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .panel-sub {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
 
     .btn {
       appearance: none;
@@ -336,10 +457,27 @@
       gap: 6px;
     }
 
-    .btn:hover { border-color: var(--primary); }
-    .btn.active { background: var(--gold); border-color: var(--gold); color: #141d24; }
-    .btn.primary { background: var(--primary); border-color: var(--primary); color: #ffffff; }
-    .btn.danger { background: var(--alert-bg); color: var(--alert-text); border-color: var(--alert-border); }
+    .btn:hover {
+      border-color: var(--primary);
+    }
+
+    .btn.active {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #141d24;
+    }
+
+    .btn.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn.danger {
+      background: var(--alert-bg);
+      color: var(--alert-text);
+      border-color: var(--alert-border);
+    }
 
     select {
       border: 1px solid var(--border);
@@ -352,7 +490,13 @@
       border-radius: 8px;
     }
 
-    .legend { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
 
     .legend-btn {
       padding: 5px 10px;
@@ -367,7 +511,10 @@
       align-items: center;
       gap: 6px;
     }
-    .legend-btn.off { opacity: 0.45; }
+
+    .legend-btn.off {
+      opacity: 0.45;
+    }
 
     .chart-wrap {
       position: relative;
@@ -378,8 +525,16 @@
       padding: 12px;
     }
 
-    svg.chart { width: 100%; height: 260px; display: block; overflow: visible; }
-    svg.chart.mini { height: 210px; }
+    svg.chart {
+      width: 100%;
+      height: 260px;
+      display: block;
+      overflow: visible;
+    }
+
+    svg.chart.mini {
+      height: 210px;
+    }
 
     .tooltip {
       position: absolute;
@@ -458,11 +613,14 @@
       font-size: 13px;
       font-variant-numeric: tabular-nums;
     }
-    th, td {
+
+    th,
+    td {
       text-align: left;
       padding: 9px 10px;
       border-bottom: 1px solid var(--border);
     }
+
     th {
       color: var(--text-muted);
       font-size: 12px;
@@ -470,11 +628,20 @@
       letter-spacing: 0.04em;
     }
 
-    .hidden { display: none !important; }
+    .hidden {
+      display: none !important;
+    }
 
     @keyframes sosPulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.35), var(--shadow); }
-      50% { box-shadow: 0 0 0 8px rgba(220, 53, 69, 0.0), var(--shadow); }
+
+      0%,
+      100% {
+        box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.35), var(--shadow);
+      }
+
+      50% {
+        box-shadow: 0 0 0 8px rgba(220, 53, 69, 0.0), var(--shadow);
+      }
     }
 
     .sos-banner {
@@ -491,7 +658,9 @@
       gap: 14px;
     }
 
-    .sos-banner.pulsing { animation: sosPulse 1.4s infinite; }
+    .sos-banner.pulsing {
+      animation: sosPulse 1.4s infinite;
+    }
 
     .sos-banner.acknowledged {
       background: var(--warn-bg);
@@ -523,7 +692,10 @@
       font-weight: 600;
     }
 
-    .sos-arrow { color: var(--text-muted); font-weight: 700; }
+    .sos-arrow {
+      color: var(--text-muted);
+      font-weight: 700;
+    }
 
     footer {
       color: var(--text-muted);
@@ -533,185 +705,100 @@
     }
   </style>
 </head>
+
 <body>
   <main>
-    <div class="topbar">
-      <div>
-        <div class="eyebrow">MedEdge / Engineering Lab</div>
-        <h1>Virtual Patient <span style="color:var(--gold)">Telemetry</span></h1>
-      </div>
-      <div class="status-pill">
-        <span class="dot" id="statusDot"></span>
-        <span id="status">Connecting to telemetry stream…</span>
-      </div>
-    </div>
-
-    <nav class="nav-tabs" aria-label="Dashboard views">
-      <button class="tab-btn active" type="button" data-view="all">🏥 All Patients Overview</button>
-      <button class="tab-btn" type="button" data-view="P101"><span class="swatch" style="background:var(--p101)"></span> Patient P101</button>
-      <button class="tab-btn" type="button" data-view="P102"><span class="swatch" style="background:var(--p102)"></span> Patient P102</button>
-      <button class="tab-btn" type="button" data-view="P103"><span class="swatch" style="background:var(--p103)"></span> Patient P103</button>
-    </nav>
-
-    <div class="note" role="status">
-      <span aria-hidden="true">⚠️</span>
-      <span>Synthetic engineering data only. Not a medical device. Alerts trigger on HR &gt; 110 BPM, SpO₂ &lt; 93%, or Temp &gt; 38.0 °C.</span>
-    </div>
-
-    <!-- ACTIVE SOS EMERGENCY BANNER -->
-    <section id="sosBanner" class="sos-banner hidden" role="alert" aria-live="assertive">
-      <div>
-        <div class="sos-title" id="sosBannerTitle">🚨 SOS EMERGENCY ACTIVE</div>
-        <div id="sosBannerDetail" style="font-size:13.5px;font-weight:600"></div>
-        <div id="sosBannerMeta" style="font-size:12px;margin-top:4px;opacity:0.9"></div>
-      </div>
-      <div class="controls">
-        <button class="btn" id="btnSosAck" type="button">✓ Acknowledge Alarm</button>
-        <button class="btn primary" id="btnSosResolve" type="button">Resolve / Clear SOS</button>
-      </div>
-    </section>
-
-    <!-- OVERVIEW VIEW -->
-    <div id="overviewView">
-      <div class="grid" id="patients"></div>
-
-      <section class="panel" aria-label="Telemetry graph and simulator">
-        <div class="panel-header">
+    <div class="overview-layout">
+      <div class="overview-main">
+        <div class="topbar">
           <div>
-            <h2 class="panel-title">Multi-Patient Heart Rate Telemetry (BPM)</h2>
-            <p class="panel-sub" id="modeSubtitle">Streaming live Kafka events from /api/status (last 40 samples per patient)</p>
+            <div class="eyebrow">Hospital Ward Monitoring</div>
+            <h1>Patient Telemetry <span style="color:var(--gold)">Station</span></h1>
           </div>
-          <div class="controls">
-            <button class="btn active" id="btnLive" type="button">Live Kafka</button>
-            <button class="btn" id="btnSim" type="button">Telemetry Simulator</button>
-            <button class="btn" id="btnPause" type="button">⏸ Pause</button>
-            <select id="rateSelect" aria-label="Polling or simulation interval">
-              <option value="500">0.5s tick</option>
-              <option value="1000" selected>1.0s tick</option>
-              <option value="2000">2.0s tick</option>
-            </select>
+          <div class="status-pill">
+            <span class="dot" id="statusDot"></span>
+            <span id="status">Connecting to telemetry stream…</span>
           </div>
         </div>
 
-        <div class="legend" id="legend"></div>
+        <nav class="nav-tabs" aria-label="Dashboard views">
+          <button class="tab-btn active" type="button" data-view="all">🏥 Ward Overview</button>
+          <button class="tab-btn" type="button" data-view="P101"><span class="swatch" style="background:var(--p101)"></span>
+            Patient P101</button>
+          <button class="tab-btn" type="button" data-view="P102"><span class="swatch" style="background:var(--p102)"></span>
+            Patient P102</button>
+          <button class="tab-btn" type="button" data-view="P103"><span class="swatch" style="background:var(--p103)"></span>
+            Patient P103</button>
+        </nav>
 
-        <div class="chart-wrap" id="chartWrap">
-          <svg class="chart" id="telemetryChart" viewBox="0 0 860 260" preserveAspectRatio="none" role="img" aria-label="Heart rate time-series graph"></svg>
-          <div class="tooltip" id="tooltip"></div>
+        <div class="note" role="status">
+          <span aria-hidden="true">🩺</span>
+          <span><strong>Clinical Alert Thresholds:</strong> Heart Rate &gt; 110 BPM · SpO₂ &lt; 93% · Temperature &gt; 38.0
+            °C</span>
         </div>
 
-        <div class="sim-bar">
-          <div class="controls">
-            <span style="font-size:13px;font-weight:600;color:var(--text-muted)">Simulate Multi-Vital Alert Spike:</span>
-            <button class="btn danger" type="button" data-spike="P101">⚡ Spike P101</button>
-            <button class="btn danger" type="button" data-spike="P102">⚡ Spike P102</button>
-            <button class="btn danger" type="button" data-spike="P103">⚡ Spike P103</button>
-          </div>
-          <div class="controls">
-            <button class="btn" id="btnClear" type="button">Clear Graph</button>
-          </div>
-        </div>
-      </section>
-
-      <section class="panel" aria-label="Bluetooth Low Energy">
-        <div class="panel-header">
+        <!-- ACTIVE SOS EMERGENCY BANNER -->
+        <section id="sosBanner" class="sos-banner hidden" role="alert" aria-live="assertive">
           <div>
-            <h2 class="panel-title">Bluetooth Low Energy (BLE) — Adaptive Framing &amp; Offline Fallback</h2>
-            <p class="panel-sub" id="bleSubtitle">Runs MTU-chunked GATT framing, CRC-8 binary encoding, exponential-backoff retries, and auto-reconnect over Web Bluetooth (or Sim BLE Relay).</p>
+            <div class="sos-title" id="sosBannerTitle">🚨 CRITICAL SOS ALERT</div>
+            <div id="sosBannerDetail" style="font-size:14px;font-weight:600"></div>
+            <div id="sosBannerMeta" style="font-size:12.5px;margin-top:4px;opacity:0.9"></div>
           </div>
           <div class="controls">
-            <span class="badge ok" id="bleStateBadge">● ONLINE · BLE STANDBY</span>
-            <button class="btn primary" id="btnPairBle" type="button">📡 Connect Real BLE Device</button>
-            <button class="btn" id="btnSimBleRelay" type="button">📶 Sim BLE Relay: OFF</button>
-            <select id="bleMtuSelect" aria-label="BLE ATT MTU size">
-              <option value="20" selected>MTU 20B</option>
-              <option value="64">MTU 64B</option>
-              <option value="185">MTU 185B</option>
-            </select>
-            <button class="btn" id="btnOfflineToggle" type="button">🔌 Offline Mode: OFF</button>
-            <button class="btn danger" id="btnTestBle" type="button">⚡ Test Offline + BLE Alert</button>
+            <button class="btn" id="btnSosAck" type="button">✓ Acknowledge</button>
+            <button class="btn primary" id="btnSosResolve" type="button">Resolve</button>
           </div>
-        </div>
+        </section>
 
-        <div class="sos-chain" id="bleMetricsBar" aria-label="BLE algorithm telemetry">
-          <span>Algo State:</span>
-          <span class="badge ok" id="bleAlgoState">STANDBY</span>
-          <span style="color:var(--text-muted)">|</span>
-          <span>Sent / Failed: <strong id="bleStatCounts">0 / 0</strong></span>
-          <span style="color:var(--text-muted)">|</span>
-          <span>Frames: <strong id="bleStatFrames">0</strong></span>
-          <span style="color:var(--text-muted)">|</span>
-          <span>Retries / Reconn: <strong id="bleStatRetries">0 / 0</strong></span>
-          <span style="color:var(--text-muted)">|</span>
-          <span>CRC-8 Hex: <code id="bleStatHex" style="font-size:11.5px">—</code></span>
-        </div>
+        <!-- OVERVIEW VIEW -->
+        <div id="overviewView">
+          <div class="grid" id="patients"></div>
 
-        <div class="ble-grid">
-          <div class="ble-box">
-            <h3>BLE Connection &amp; Target</h3>
-            <div class="ble-list" id="bleDevices">
-              <div class="ble-item">
-                <div><strong>No physical BLE device paired</strong><div style="color:var(--text-muted);font-size:11px">Fallback: Simulated BLE Test Receiver (Demo)</div></div>
-                <span class="badge stale">DEMO READY</span>
+          <section class="panel" aria-label="Bedside BLE Backup" style="margin-bottom:0">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Bedside BLE Backup</h2>
+                <p class="panel-sub" id="bleSubtitle">Local Bluetooth fallback when hospital network is unavailable.</p>
+              </div>
+              <div class="controls">
+                <span class="badge ok" id="bleStateBadge">● ONLINE · STANDBY</span>
+                <button class="btn primary" id="btnPairBle" type="button">📡 Connect BLE Device</button>
+                <button class="btn" id="btnOfflineToggle" type="button">🔌 Offline Mode: OFF</button>
               </div>
             </div>
-          </div>
-          <div class="ble-box">
-            <h3>BLE Alert &amp; Sensor Log</h3>
-            <div class="ble-list" id="bleLog">
-              <div class="ble-item"><span>Waiting for real BLE data or offline alert…</span></div>
+
+            <div class="ble-grid">
+              <div class="ble-box">
+                <h3>Paired Device</h3>
+                <div class="ble-list" id="bleDevices">
+                  <div class="ble-item">
+                    <div><strong>No BLE device connected</strong>
+                      <div style="color:var(--text-muted);font-size:11.5px">SOS activates automatically if offline &amp;
+                        BLE unavailable</div>
+                    </div>
+                    <span class="badge stale">STANDBY</span>
+                  </div>
+                </div>
+              </div>
+              <div class="ble-box">
+                <h3>Recent BLE Activity</h3>
+                <div class="ble-list" id="bleLog">
+                  <div class="ble-item"><span>No offline BLE events recorded.</span></div>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="panel" aria-label="SOS Emergency Fallback System">
-        <div class="panel-header">
-          <div>
-            <h2 class="panel-title">SOS Emergency System — Dual-Failure Escalation</h2>
-            <p class="panel-sub">Automatically activates when Network/Kafka is offline AND BLE delivery fails (visual banner, audio SOS siren &amp; persistent incident log).</p>
-          </div>
-          <div class="controls">
-            <span class="badge ok" id="sosStateBadge">● SOS ARMED · STANDBY</span>
-            <button class="btn" id="btnSosAudio" type="button">🔊 Siren: ON</button>
-            <button class="btn" id="btnBleFailToggle" type="button">⚠ Simulate BLE Fail: OFF</button>
-            <button class="btn danger" id="btnTestSos" type="button">🚨 Test Offline + BLE Fail → SOS</button>
-            <button class="btn danger" id="btnManualSos" type="button">🆘 Manual SOS</button>
-          </div>
+          </section>
         </div>
 
-        <div class="sos-chain" aria-label="Fallback escalation chain">
-          <span>1. Network / Kafka:</span>
-          <span class="badge ok" id="chainNet">ONLINE</span>
-          <span class="sos-arrow">→</span>
-          <span>2. BLE Fallback:</span>
-          <span class="badge ok" id="chainBle">STANDBY</span>
-          <span class="sos-arrow">→</span>
-          <span>3. SOS Escalation:</span>
-          <span class="badge ok" id="chainSos">ARMED</span>
-        </div>
-
-        <div class="ble-box">
-          <h3>SOS Incident &amp; Dispatch Log</h3>
-          <div class="ble-list" id="sosLog">
-            <div class="ble-item"><span>No SOS emergencies triggered. System armed.</span></div>
-          </div>
-        </div>
-      </section>
-    </div>
-
-    <!-- SEPARATE PATIENT DASHBOARD VIEW -->
-    <div id="patientView" class="hidden">
+        <!-- SEPARATE PATIENT DASHBOARD VIEW -->
+        <div id="patientView" class="hidden">
       <div class="panel">
         <div class="panel-header" style="margin-bottom:0">
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-            <button class="btn" id="btnBackOverview" type="button">← All Patients</button>
+            <button class="btn" id="btnBackOverview" type="button">← Ward Overview</button>
             <span class="patient-tag" id="detailTag"><span class="swatch"></span><span id="detailId">P101</span></span>
             <span class="badge ok" id="detailBadge">● ACTIVE</span>
             <span class="meta" id="detailUpdated" style="margin:0">Last sample: —</span>
-          </div>
-          <div class="controls">
-            <button class="btn danger" id="btnDetailSpike" type="button">⚡ Inject Vital Spike</button>
           </div>
         </div>
       </div>
@@ -726,7 +813,8 @@
               <p class="panel-sub">Alert threshold: &gt; 110 BPM</p>
             </div>
           </div>
-          <div class="chart-wrap"><svg class="chart mini" id="chartHr" viewBox="0 0 420 210" preserveAspectRatio="none"></svg></div>
+          <div class="chart-wrap"><svg class="chart mini" id="chartHr" viewBox="0 0 420 210"
+              preserveAspectRatio="none"></svg></div>
         </section>
 
         <section class="panel" style="margin-bottom:0">
@@ -736,7 +824,8 @@
               <p class="panel-sub">Alert threshold: &lt; 93%</p>
             </div>
           </div>
-          <div class="chart-wrap"><svg class="chart mini" id="chartSpo2" viewBox="0 0 420 210" preserveAspectRatio="none"></svg></div>
+          <div class="chart-wrap"><svg class="chart mini" id="chartSpo2" viewBox="0 0 420 210"
+              preserveAspectRatio="none"></svg></div>
         </section>
 
         <section class="panel" style="margin-bottom:0">
@@ -746,7 +835,8 @@
               <p class="panel-sub">Alert threshold: &gt; 38.0 °C</p>
             </div>
           </div>
-          <div class="chart-wrap"><svg class="chart mini" id="chartTemp" viewBox="0 0 420 210" preserveAspectRatio="none"></svg></div>
+          <div class="chart-wrap"><svg class="chart mini" id="chartTemp" viewBox="0 0 420 210"
+              preserveAspectRatio="none"></svg></div>
         </section>
       </div>
 
@@ -774,9 +864,31 @@
           </table>
         </div>
       </section>
+      </div>
+      <footer>Clinical Ward Telemetry · Live vitals monitoring, BLE bedside backup &amp; SOS emergency escalation.</footer>
     </div>
 
-    <footer>Five-reading HR rolling average · HR, SpO₂, Temp, BP &amp; RR telemetry · separate patient dashboards &amp; simulator.</footer>
+    <aside class="panel sos-sidebar" aria-label="Incoming SOS Notifications">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">SOS Notifications</h2>
+          <p class="panel-sub">Live incoming emergency alerts</p>
+        </div>
+        <span class="badge ok" id="sosStateBadge">● SOS ARMED</span>
+      </div>
+
+      <div class="controls" style="margin-bottom:12px">
+        <button class="btn" id="btnSosAudio" type="button">🔊 Sound: ON</button>
+        <button class="btn danger" id="btnManualSos" type="button">🆘 Trigger SOS</button>
+      </div>
+
+      <div class="sos-feed" id="sosLog" aria-live="polite">
+        <div class="sos-notif">
+          <div class="sos-notif-reason">No incoming SOS notifications. Monitoring active.</div>
+        </div>
+      </div>
+    </aside>
+  </div>
   </main>
 
   <script>
@@ -874,7 +986,8 @@
       if (view === 'all') history.replaceState(null, '', '#');
       else history.replaceState(null, '', '#patient=' + view);
       const current = mode === 'sim'
-        ? { received: simState.received, patients: PATIENT_IDS.map(pid => {
+        ? {
+          received: simState.received, patients: PATIENT_IDS.map(pid => {
             const arr = simState.series[pid];
             const last = arr.at(-1) || {};
             return {
@@ -891,15 +1004,16 @@
               average: computeAverage(arr),
               history: arr
             };
-          }) }
+          })
+        }
         : liveCache;
       if (current.patients && current.patients.length) renderAll(current);
     }
 
     function statusBadgeInfo(p) {
-      if (p.stale) return { cls: 'badge stale', txt: '○ STALE' };
-      if (p.demoAlert) return { cls: 'badge alert', txt: '▲ ALERT' };
-      return { cls: 'badge ok', txt: '● ACTIVE' };
+      if (p.stale) return { cls: 'badge stale', txt: '○ SIGNAL LOST' };
+      if (p.demoAlert) return { cls: 'badge alert', txt: '▲ CRITICAL' };
+      return { cls: 'badge ok', txt: '● STABLE' };
     }
 
     function renderCards(patients) {
@@ -952,125 +1066,13 @@
         const openBtn = document.createElement('button');
         openBtn.type = 'button';
         openBtn.className = 'btn primary';
-        openBtn.textContent = 'Open Dashboard →';
+        openBtn.textContent = 'Patient Details →';
         openBtn.onclick = () => setView(p.patientId);
         foot.append(avg, openBtn);
 
         card.append(header, valRow, vitals, foot);
         grid.append(card);
       }
-    }
-
-    function renderLegend(patients) {
-      const legend = document.getElementById('legend');
-      legend.replaceChildren();
-      const ids = patients.length ? patients.map(p => p.patientId) : PATIENT_IDS;
-      for (const id of ids) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'legend-btn' + (visible[id] === false ? ' off' : '');
-        const sw = document.createElement('span');
-        sw.className = 'swatch';
-        sw.style.background = getColorVar(id);
-        btn.append(sw, document.createTextNode(id));
-        btn.onclick = () => {
-          visible[id] = visible[id] === false;
-          renderAll(mode === 'sim' ? { received: simState.received, patients: PATIENT_IDS.map(pid => ({
-            patientId: pid,
-            heartRate: simState.series[pid].at(-1)?.heartRate ?? 0,
-            spo2: simState.series[pid].at(-1)?.spo2 ?? 0,
-            temperature: simState.series[pid].at(-1)?.temperature ?? 0,
-            respiratoryRate: simState.series[pid].at(-1)?.respiratoryRate ?? 0,
-            bpSystolic: simState.series[pid].at(-1)?.bpSystolic ?? 0,
-            bpDiastolic: simState.series[pid].at(-1)?.bpDiastolic ?? 0,
-            demoAlert: simState.series[pid].at(-1)?.demoAlert ?? false,
-            timestamp: simState.series[pid].at(-1)?.timestamp ?? Date.now(),
-            stale: false,
-            average: computeAverage(simState.series[pid]),
-            history: simState.series[pid]
-          })) } : liveCache);
-        };
-        legend.append(btn);
-      }
-    }
-
-    function renderOverviewChart(patients) {
-      const svg = document.getElementById('telemetryChart');
-      const W = 860, H = 260;
-      const pad = { top: 18, right: 20, bottom: 26, left: 44 };
-      const plotW = W - pad.left - pad.right;
-      const plotH = H - pad.top - pad.bottom;
-      const minY = 50, maxY = 160;
-      const xFor = (i, len) => pad.left + (len <= 1 ? plotW : (i / (len - 1)) * plotW);
-      const yFor = (v) => pad.top + plotH - ((Math.max(minY, Math.min(maxY, v)) - minY) / (maxY - minY)) * plotH;
-      const ns = 'http://www.w3.org/2000/svg';
-      const el = (tag, attrs = {}) => {
-        const n = document.createElementNS(ns, tag);
-        for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
-        return n;
-      };
-      svg.replaceChildren();
-
-      for (const bpm of [60, 80, 100, 120, 140, 160]) {
-        const y = yFor(bpm);
-        svg.append(el('line', { x1: pad.left, y1: y, x2: W - pad.right, y2: y, stroke: 'var(--grid-line)', 'stroke-width': 1 }));
-        const lbl = el('text', { x: pad.left - 8, y: y + 4, 'text-anchor': 'end', fill: 'var(--text-muted)', 'font-size': 11 });
-        lbl.textContent = bpm;
-        svg.append(lbl);
-      }
-
-      const threshY = yFor(110);
-      svg.append(el('line', { x1: pad.left, y1: threshY, x2: W - pad.right, y2: threshY, stroke: 'var(--threshold)', 'stroke-width': 1.5, 'stroke-dasharray': '6 5' }));
-      const tLbl = el('text', { x: W - pad.right - 4, y: threshY - 6, 'text-anchor': 'end', fill: 'var(--threshold)', 'font-size': 11, 'font-weight': 700 });
-      tLbl.textContent = 'HR Alert (110 BPM)';
-      svg.append(tLbl);
-
-      const visiblePatients = patients.filter(p => visible[p.patientId] !== false && p.history && p.history.length);
-      for (const p of visiblePatients) {
-        const pts = p.history;
-        const color = getColorVar(p.patientId);
-        const coords = pts.map((pt, i) => [xFor(i, pts.length), yFor(pt.heartRate), pt]);
-        if (coords.length > 1) {
-          const dLine = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c[0].toFixed(1)},${c[1].toFixed(1)}`).join(' ');
-          const dArea = `${dLine} L${coords.at(-1)[0].toFixed(1)},${(pad.top + plotH).toFixed(1)} L${coords[0][0].toFixed(1)},${(pad.top + plotH).toFixed(1)} Z`;
-          svg.append(el('path', { d: dArea, fill: color, 'fill-opacity': 0.10 }));
-          svg.append(el('path', { d: dLine, fill: 'none', stroke: color, 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
-        }
-        for (const [cx, cy, pt] of coords) {
-          svg.append(el('circle', {
-            cx: cx.toFixed(1), cy: cy.toFixed(1),
-            r: pt.demoAlert ? 4.2 : 2.8,
-            fill: pt.demoAlert ? 'var(--threshold)' : color,
-            stroke: 'var(--surface)', 'stroke-width': 1.1
-          }));
-        }
-      }
-
-      const wrap = document.getElementById('chartWrap');
-      const tooltip = document.getElementById('tooltip');
-      svg.onmousemove = (ev) => {
-        if (!visiblePatients.length) return;
-        const rect = svg.getBoundingClientRect();
-        const relX = ((ev.clientX - rect.left) / rect.width) * W;
-        const ratio = Math.max(0, Math.min(1, (relX - pad.left) / plotW));
-        const lines = [];
-        let sampleTime = '';
-        for (const p of visiblePatients) {
-          const pt = p.history[Math.round(ratio * (p.history.length - 1))];
-          if (!pt) continue;
-          if (!sampleTime) sampleTime = new Date(pt.timestamp).toLocaleTimeString();
-          lines.push(`<div style="display:flex;justify-content:space-between;gap:10px;margin-top:3px">
-            <strong style="color:${getColorVar(p.patientId)}">${p.patientId}</strong>
-            <span>${pt.heartRate} BPM · ${pt.spo2 ?? '—'}% · ${pt.temperature ? Number(pt.temperature).toFixed(1) : '—'}°C</span>
-          </div>`);
-        }
-        if (!lines.length) return;
-        tooltip.innerHTML = `<div style="color:var(--text-muted);font-weight:600">${sampleTime}</div>` + lines.join('');
-        tooltip.style.display = 'block';
-        tooltip.style.left = Math.min(wrap.clientWidth - 220, Math.max(12, ev.clientX - wrap.getBoundingClientRect().left + 12)) + 'px';
-        tooltip.style.top = '14px';
-      };
-      svg.onmouseleave = () => { tooltip.style.display = 'none'; };
     }
 
     function renderSingleChart(svgId, pts, valueFn, { minY, maxY, ticks, threshold, color, isAlertFn }) {
@@ -1263,12 +1265,9 @@
     function updateBleMetricsUI(state, cls = 'badge ok') {
       bleMetrics.state = state;
       const st = document.getElementById('bleAlgoState');
+      if (!st) return;
       st.className = cls;
       st.textContent = state;
-      document.getElementById('bleStatCounts').textContent = `${bleMetrics.sent} / ${bleMetrics.failed}`;
-      document.getElementById('bleStatFrames').textContent = `${bleMetrics.frames} (@${bleMtu}B)`;
-      document.getElementById('bleStatRetries').textContent = `${bleMetrics.retries} / ${bleMetrics.reconnects}`;
-      document.getElementById('bleStatHex').textContent = bleMetrics.lastHex;
     }
 
     const SOS_STORAGE_KEY = 'mededge_sos_incidents';
@@ -1296,7 +1295,7 @@
     function saveSosIncidents() {
       try {
         localStorage.setItem(SOS_STORAGE_KEY, JSON.stringify(sosState.incidents.slice(0, 15)));
-      } catch (_) {}
+      } catch (_) { }
     }
 
     function playSosPulse() {
@@ -1306,7 +1305,7 @@
         if (!AudioCtx) return;
         if (!sosState.audioCtx) sosState.audioCtx = new AudioCtx();
         if (sosState.audioCtx.state === 'suspended') {
-          sosState.audioCtx.resume().catch(() => {});
+          sosState.audioCtx.resume().catch(() => { });
         }
         const ctx = sosState.audioCtx;
         const now = ctx.currentTime;
@@ -1328,7 +1327,7 @@
           osc.start(now + offset);
           osc.stop(now + offset + dur + 0.02);
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     function startSosSiren() {
@@ -1351,46 +1350,28 @@
       return `${m}:${String(s).padStart(2, '0')}`;
     }
 
+    function formatSosReason(reason) {
+      if (!reason) return 'Emergency Escalation';
+      if (reason === 'MANUAL_SOS_TRIGGERED') return 'Manual Doctor/Staff SOS';
+      if (reason.includes('NO_BLE_DEVICE_PAIRED')) return 'Critical Vitals (Network & BLE Offline)';
+      if (reason.includes('GATT_WRITE_FAILED')) return 'Critical Vitals (Offline & BLE Write Failed)';
+      if (reason.includes('NO_WRITABLE_CHAR')) return 'Critical Vitals (Offline & BLE Read-Only)';
+      if (reason.includes('RECONNECT_FAILED')) return 'Critical Vitals (Offline & BLE Link Lost)';
+      return reason;
+    }
+
     function updateFallbackChainUI(isOffline, bleStatus) {
-      const cNet = document.getElementById('chainNet');
-      const cBle = document.getElementById('chainBle');
-      const cSos = document.getElementById('chainSos');
       const sosBadge = document.getElementById('sosStateBadge');
-
-      if (isOffline) {
-        cNet.className = 'badge alert';
-        cNet.textContent = 'OFFLINE';
-      } else {
-        cNet.className = 'badge ok';
-        cNet.textContent = 'ONLINE';
-      }
-
-      if (bleStatus === 'FAILED') {
-        cBle.className = 'badge alert';
-        cBle.textContent = 'FAILED';
-      } else if (bleStatus === 'CONNECTED') {
-        cBle.className = 'badge ok';
-        cBle.textContent = 'DELIVERED';
-      } else {
-        cBle.className = 'badge stale';
-        cBle.textContent = bleForceFail ? 'FORCED FAIL' : (pairedBle ? 'READY' : 'UNPAIRED');
-      }
-
+      if (!sosBadge) return;
       if (sosState.active && !sosState.acknowledged) {
-        cSos.className = 'badge alert';
-        cSos.textContent = 'SOS ACTIVE';
         sosBadge.className = 'badge alert';
         sosBadge.textContent = '🚨 SOS ACTIVE';
       } else if (sosState.active && sosState.acknowledged) {
-        cSos.className = 'badge stale';
-        cSos.textContent = 'ACKNOWLEDGED';
         sosBadge.className = 'badge stale';
-        sosBadge.textContent = '✓ SOS ACKNOWLEDGED';
+        sosBadge.textContent = '✓ ACKNOWLEDGED';
       } else {
-        cSos.className = 'badge ok';
-        cSos.textContent = 'ARMED';
         sosBadge.className = 'badge ok';
-        sosBadge.textContent = '● SOS ARMED · STANDBY';
+        sosBadge.textContent = '● SOS ARMED';
       }
     }
 
@@ -1399,27 +1380,67 @@
       el.replaceChildren();
       if (!sosState.incidents.length) {
         const empty = document.createElement('div');
-        empty.className = 'ble-item';
-        empty.innerHTML = '<span>No SOS emergencies triggered. System armed.</span>';
+        empty.className = 'sos-notif';
+        empty.innerHTML = '<div class="sos-notif-reason">No incoming SOS notifications. Monitoring active.</div>';
         el.append(empty);
         return;
       }
-      for (const inc of sosState.incidents.slice(0, 8)) {
-        const row = document.createElement('div');
-        row.className = 'ble-item' + (inc.status === 'ACTIVE' ? ' target' : '');
-        const left = document.createElement('div');
-        const title = document.createElement('strong');
-        title.textContent = `${inc.patientId} · HR ${inc.vitals.heartRate} BPM · SpO₂ ${inc.vitals.spo2 ?? '—'}%`;
-        const detail = document.createElement('div');
-        detail.style.cssText = 'color:var(--text-muted);font-size:11px';
-        detail.textContent = `${new Date(inc.timestamp).toLocaleTimeString()} · ${inc.reason} · Channels: ${inc.channels.join(', ')}`;
-        left.append(title, detail);
+      for (const inc of sosState.incidents.slice(0, 12)) {
+        const card = document.createElement('div');
+        card.className = 'sos-notif' + (inc.status === 'ACTIVE' ? ' is-active' : (inc.status === 'ACKNOWLEDGED' ? ' is-ack' : ''));
+
+        const top = document.createElement('div');
+        top.className = 'sos-notif-top';
+        const who = document.createElement('div');
+        const strong = document.createElement('strong');
+        strong.textContent = inc.patientId;
+        const tm = document.createElement('span');
+        tm.style.cssText = 'margin-left:8px;font-size:11.5px;color:var(--text-muted)';
+        tm.textContent = new Date(inc.timestamp).toLocaleTimeString();
+        who.append(strong, tm);
 
         const badge = document.createElement('span');
         badge.className = inc.status === 'ACTIVE' ? 'badge alert' : (inc.status === 'ACKNOWLEDGED' ? 'badge stale' : 'badge ok');
         badge.textContent = inc.status;
-        row.append(left, badge);
-        el.append(row);
+        top.append(who, badge);
+
+        const v = inc.vitals || {};
+        const bp = v.bpSystolic && v.bpDiastolic ? ` · BP ${v.bpSystolic}/${v.bpDiastolic}` : '';
+        const temp = v.temperature != null ? ` · ${Number(v.temperature).toFixed(1)} °C` : '';
+        const vitals = document.createElement('div');
+        vitals.className = 'sos-notif-vitals';
+        vitals.textContent = `HR ${v.heartRate ?? '—'} BPM · SpO₂ ${v.spo2 ?? '—'}%${temp}${bp}`;
+
+        const reason = document.createElement('div');
+        reason.className = 'sos-notif-reason';
+        reason.textContent = formatSosReason(inc.reason);
+
+        card.append(top, vitals, reason);
+
+        if (inc.status === 'ACTIVE' || inc.status === 'ACKNOWLEDGED') {
+          const actions = document.createElement('div');
+          actions.className = 'controls';
+          actions.style.marginTop = '8px';
+          if (inc.status === 'ACTIVE') {
+            const ackBtn = document.createElement('button');
+            ackBtn.type = 'button';
+            ackBtn.className = 'btn';
+            ackBtn.style.cssText = 'padding:4px 9px;font-size:12px';
+            ackBtn.textContent = '✓ Acknowledge';
+            ackBtn.onclick = acknowledgeSos;
+            actions.append(ackBtn);
+          }
+          const resBtn = document.createElement('button');
+          resBtn.type = 'button';
+          resBtn.className = 'btn primary';
+          resBtn.style.cssText = 'padding:4px 9px;font-size:12px';
+          resBtn.textContent = 'Resolve';
+          resBtn.onclick = resolveSos;
+          actions.append(resBtn);
+          card.append(actions);
+        }
+
+        el.append(card);
       }
     }
 
@@ -1440,18 +1461,18 @@
       banner.classList.toggle('acknowledged', sosState.acknowledged);
 
       document.getElementById('sosBannerTitle').textContent = sosState.acknowledged
-        ? `✓ SOS ACKNOWLEDGED — Patient ${inc.patientId} (${inc.sosId})`
-        : `🚨 SOS EMERGENCY ACTIVE — Patient ${inc.patientId} (${inc.sosId})`;
+        ? `✓ ACKNOWLEDGED — Patient ${inc.patientId}`
+        : `🚨 CRITICAL SOS ALERT — Patient ${inc.patientId}`;
 
       const v = inc.vitals;
       document.getElementById('sosBannerDetail').textContent =
-        `HR ${v.heartRate} BPM · SpO₂ ${v.spo2 ?? '—'}% · Temp ${v.temperature ?? '—'} °C · BP ${v.bpSystolic ?? '—'}/${v.bpDiastolic ?? '—'} mmHg · Reason: ${inc.reason}`;
+        `HR: ${v.heartRate} BPM · SpO₂: ${v.spo2 ?? '—'}% · Temp: ${v.temperature ?? '—'} °C · BP: ${v.bpSystolic ?? '—'}/${v.bpDiastolic ?? '—'} mmHg · RR: ${v.respiratoryRate ?? '—'} /min`;
 
       const updateElapsed = () => {
         if (!sosState.active || !sosState.current) return;
         const elapsed = formatElapsed(Date.now() - sosState.current.timestamp);
         document.getElementById('sosBannerMeta').textContent =
-          `Triggered at ${new Date(inc.timestamp).toLocaleTimeString()} · Elapsed: ${elapsed} · Active Channels: ${inc.channels.join(' | ')}`;
+          `${formatSosReason(inc.reason)} · Triggered at ${new Date(inc.timestamp).toLocaleTimeString()} (${elapsed} ago)`;
       };
       updateElapsed();
       if (!sosState.elapsedTimer) {
@@ -1467,12 +1488,12 @@
           new Notification(`SOS EMERGENCY: ${inc.patientId}`, {
             body: `HR ${inc.vitals.heartRate} BPM, SpO2 ${inc.vitals.spo2 ?? '—'}% (${inc.reason})`
           });
-        } catch (_) {}
+        } catch (_) { }
       };
       if (Notification.permission === 'granted') {
         show();
       } else if (Notification.permission === 'default') {
-        Notification.requestPermission().then(p => { if (p === 'granted') show(); }).catch(() => {});
+        Notification.requestPermission().then(p => { if (p === 'granted') show(); }).catch(() => { });
       }
     }
 
@@ -1692,7 +1713,7 @@
         try {
           const bv = await bleInfo.batteryChar.readValue();
           addBleLog(`${bleInfo.name} Battery: ${bv.getUint8(0)}%`, `${new Date().toLocaleTimeString()} · GATT 0x2A19`, 'BATTERY', 'badge ok');
-        } catch (_) {}
+        } catch (_) { }
       }
     }
 
@@ -1871,9 +1892,9 @@
       bleMetrics.failed += 1;
       updateBleMetricsUI('FAILED → SOS', 'badge alert');
       renderBleTarget(
-        'No Real BLE GATT Device Paired',
-        'Pair a BLE device or turn ON Sim BLE Relay; otherwise SOS takes over',
-        'BLE UNAVAILABLE',
+        'No BLE Device Connected',
+        'SOS alerts escalate automatically while offline',
+        'UNAVAILABLE',
         false
       );
       addBleLog(
@@ -1972,19 +1993,6 @@
       }
     };
 
-    document.getElementById('btnSimBleRelay').onclick = () => {
-      simBleRelay = !simBleRelay;
-      const btn = document.getElementById('btnSimBleRelay');
-      btn.textContent = simBleRelay ? '📶 Sim BLE Relay: ON' : '📶 Sim BLE Relay: OFF';
-      btn.classList.toggle('primary', simBleRelay);
-      tick();
-    };
-
-    document.getElementById('bleMtuSelect').onchange = (e) => {
-      bleMtu = Number(e.target.value);
-      updateBleMetricsUI(bleMetrics.state);
-    };
-
     document.getElementById('btnOfflineToggle').onclick = () => {
       simulatedOffline = !simulatedOffline;
       const btn = document.getElementById('btnOfflineToggle');
@@ -1993,72 +2001,24 @@
       tick();
     };
 
-    document.getElementById('btnTestBle').onclick = () => {
-      simulatedOffline = true;
-      bleForceFail = false;
-      if (!pairedBle) {
-        simBleRelay = true;
-        const relayBtn = document.getElementById('btnSimBleRelay');
-        relayBtn.textContent = '📶 Sim BLE Relay: ON';
-        relayBtn.classList.add('primary');
-      }
-      const failBtn = document.getElementById('btnBleFailToggle');
-      failBtn.textContent = '⚠ Simulate BLE Fail: OFF';
-      failBtn.classList.remove('danger');
-      const btn = document.getElementById('btnOfflineToggle');
-      btn.textContent = '🔌 Offline Mode: ON';
-      btn.classList.add('danger');
-      if (activeView !== 'all') setView('all');
-      if (mode !== 'sim') setMode('sim');
-      simState.spikes.P102 = 4;
-      lastBleDispatch.P102 = 0;
-      if (paused) { paused = false; document.getElementById('btnPause').textContent = '⏸ Pause'; }
-      tick();
-    };
-
     document.getElementById('btnSosAudio').onclick = () => {
       sosState.audioEnabled = !sosState.audioEnabled;
       const btn = document.getElementById('btnSosAudio');
-      btn.textContent = sosState.audioEnabled ? '🔊 Siren: ON' : '🔇 Siren: OFF';
+      btn.textContent = sosState.audioEnabled ? '🔊 Sound: ON' : '🔇 Sound: OFF';
       if (!sosState.audioEnabled) stopSosSiren();
       else if (sosState.active && !sosState.acknowledged) startSosSiren();
-    };
-
-    document.getElementById('btnBleFailToggle').onclick = () => {
-      bleForceFail = !bleForceFail;
-      const btn = document.getElementById('btnBleFailToggle');
-      btn.textContent = bleForceFail ? '⚠ Simulate BLE Fail: ON' : '⚠ Simulate BLE Fail: OFF';
-      btn.classList.toggle('danger', bleForceFail);
-      updateFallbackChainUI(simulatedOffline, bleForceFail ? 'FAILED' : 'STANDBY');
-      tick();
-    };
-
-    document.getElementById('btnTestSos').onclick = () => {
-      simulatedOffline = true;
-      bleForceFail = true;
-      const offBtn = document.getElementById('btnOfflineToggle');
-      offBtn.textContent = '🔌 Offline Mode: ON';
-      offBtn.classList.add('danger');
-      const bleBtn = document.getElementById('btnBleFailToggle');
-      bleBtn.textContent = '⚠ Simulate BLE Fail: ON';
-      bleBtn.classList.add('danger');
-      if (activeView !== 'all') setView('all');
-      if (mode !== 'sim') setMode('sim');
-      simState.spikes.P102 = 4;
-      lastBleDispatch.P102 = 0;
-      lastSosDispatch.P102 = 0;
-      if (paused) { paused = false; document.getElementById('btnPause').textContent = '⏸ Pause'; }
-      tick();
     };
 
     document.getElementById('btnManualSos').onclick = () => {
       const currentList = mode === 'sim'
         ? PATIENT_IDS.map(pid => ({
-            patientId: pid,
-            ...(simState.series[pid].at(-1) || { heartRate: 80, spo2: 98, temperature: 36.8, bpSystolic: 120, bpDiastolic: 80, respiratoryRate: 16 })
-          }))
+          patientId: pid,
+          ...(simState.series[pid].at(-1) || { heartRate: 80, spo2: 98, temperature: 36.8, bpSystolic: 120, bpDiastolic: 80, respiratoryRate: 16 })
+        }))
         : (liveCache.patients || []);
-      const target = currentList.find(p => p.patientId === (activeView === 'all' ? 'P102' : activeView))
+      const alertPatient = currentList.find(p => !p.stale && p.demoAlert);
+      const target = (activeView !== 'all' ? currentList.find(p => p.patientId === activeView) : alertPatient)
+        || currentList.find(p => p.patientId === 'P102')
         || currentList[0]
         || { patientId: 'P102', heartRate: 0, spo2: null, temperature: null };
       lastSosDispatch[target.patientId] = 0;
@@ -2075,14 +2035,12 @@
       const isOffline = simulatedOffline || allStale;
       const dot = document.getElementById('statusDot');
       dot.className = 'dot' + (paused ? ' paused' : (hasAlert || isOffline) ? ' alert' : '');
-      const prefix = mode === 'sim' ? 'Simulator' : 'Live Kafka';
+      const prefix = mode === 'sim' ? 'Bedside BLE Stream' : 'Live Ward Stream';
       document.getElementById('status').textContent =
-        `${prefix} · ${data.received ?? 0} events` + (isOffline ? ' · OFFLINE' : '') + (paused ? ' (Paused)' : '');
+        `${prefix} · ${patients.length} patients` + (isOffline ? ' · OFFLINE' : '');
 
       if (activeView === 'all') {
         renderCards(patients);
-        renderLegend(patients);
-        renderOverviewChart(patients);
       } else {
         renderPatientDetail(patients);
       }
@@ -2096,7 +2054,7 @@
         renderAll(data);
       } catch (err) {
         document.getElementById('statusDot').className = 'dot alert';
-        document.getElementById('status').textContent = 'Backend unreachable (OFFLINE) — BLE fallback active';
+        document.getElementById('status').textContent = 'Network unreachable (OFFLINE) — BLE/SOS active';
         checkBleFallback(liveCache.patients || [], true);
       }
     }
@@ -2108,11 +2066,6 @@
 
     function setMode(nextMode) {
       mode = nextMode;
-      document.getElementById('btnLive').classList.toggle('active', mode === 'live');
-      document.getElementById('btnSim').classList.toggle('active', mode === 'sim');
-      document.getElementById('modeSubtitle').textContent = mode === 'sim'
-        ? 'Running in-browser synthetic multi-vital simulator (with spike injection)'
-        : 'Streaming live Kafka events from /api/status (last 40 samples per patient)';
       if (mode === 'sim' && simState.series.P101.length === 0) {
         for (let i = 0; i < 10; i++) stepSimulator();
       }
@@ -2123,40 +2076,6 @@
       btn.onclick = () => setView(btn.getAttribute('data-view'));
     });
     document.getElementById('btnBackOverview').onclick = () => setView('all');
-    document.getElementById('btnLive').onclick = () => setMode('live');
-    document.getElementById('btnSim').onclick = () => setMode('sim');
-    document.getElementById('btnPause').onclick = () => {
-      paused = !paused;
-      document.getElementById('btnPause').textContent = paused ? '▶ Resume' : '⏸ Pause';
-      if (!paused) tick();
-    };
-    document.getElementById('rateSelect').onchange = (e) => {
-      tickMs = Number(e.target.value);
-      restartTimer();
-    };
-    document.getElementById('btnClear').onclick = () => {
-      if (mode === 'sim') {
-        simState.series = { P101: [], P102: [], P103: [] };
-        renderOverviewChart([]);
-      } else {
-        for (const p of liveCache.patients || []) p.history = [];
-        renderOverviewChart(liveCache.patients || []);
-      }
-    };
-
-    function triggerSpike(id) {
-      if (mode !== 'sim') setMode('sim');
-      simState.spikes[id] = 4;
-      if (paused) { paused = false; document.getElementById('btnPause').textContent = '⏸ Pause'; }
-      tick();
-    }
-
-    document.querySelectorAll('[data-spike]').forEach(btn => {
-      btn.onclick = () => triggerSpike(btn.getAttribute('data-spike'));
-    });
-    document.getElementById('btnDetailSpike').onclick = () => {
-      if (activeView !== 'all') triggerSpike(activeView);
-    };
 
     const hashMatch = location.hash.match(/patient=(P\d+)/);
     if (hashMatch && PATIENT_IDS.includes(hashMatch[1])) setView(hashMatch[1]);
@@ -2166,4 +2085,5 @@
     restartTimer();
   </script>
 </body>
+
 </html>
