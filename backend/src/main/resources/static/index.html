@@ -472,6 +472,59 @@
 
     .hidden { display: none !important; }
 
+    @keyframes sosPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.35), var(--shadow); }
+      50% { box-shadow: 0 0 0 8px rgba(220, 53, 69, 0.0), var(--shadow); }
+    }
+
+    .sos-banner {
+      background: var(--alert-bg);
+      color: var(--alert-text);
+      border: 2px solid var(--threshold);
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .sos-banner.pulsing { animation: sosPulse 1.4s infinite; }
+
+    .sos-banner.acknowledged {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border-color: var(--gold);
+      animation: none;
+    }
+
+    .sos-title {
+      font-size: 16px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .sos-chain {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .sos-arrow { color: var(--text-muted); font-weight: 700; }
+
     footer {
       color: var(--text-muted);
       font-size: 13px;
@@ -504,6 +557,19 @@
       <span aria-hidden="true">⚠️</span>
       <span>Synthetic engineering data only. Not a medical device. Alerts trigger on HR &gt; 110 BPM, SpO₂ &lt; 93%, or Temp &gt; 38.0 °C.</span>
     </div>
+
+    <!-- ACTIVE SOS EMERGENCY BANNER -->
+    <section id="sosBanner" class="sos-banner hidden" role="alert" aria-live="assertive">
+      <div>
+        <div class="sos-title" id="sosBannerTitle">🚨 SOS EMERGENCY ACTIVE</div>
+        <div id="sosBannerDetail" style="font-size:13.5px;font-weight:600"></div>
+        <div id="sosBannerMeta" style="font-size:12px;margin-top:4px;opacity:0.9"></div>
+      </div>
+      <div class="controls">
+        <button class="btn" id="btnSosAck" type="button">✓ Acknowledge Alarm</button>
+        <button class="btn primary" id="btnSosResolve" type="button">Resolve / Clear SOS</button>
+      </div>
+    </section>
 
     <!-- OVERVIEW VIEW -->
     <div id="overviewView">
@@ -550,15 +616,34 @@
       <section class="panel" aria-label="Bluetooth Low Energy">
         <div class="panel-header">
           <div>
-            <h2 class="panel-title">Bluetooth Low Energy (BLE) — Sensor &amp; Offline Alert Fallback</h2>
-            <p class="panel-sub" id="bleSubtitle">Pair a real BLE device via Web Bluetooth (Chrome/Edge) to stream HR or receive offline alerts, or test with the simulated demo receiver.</p>
+            <h2 class="panel-title">Bluetooth Low Energy (BLE) — Adaptive Framing &amp; Offline Fallback</h2>
+            <p class="panel-sub" id="bleSubtitle">Runs MTU-chunked GATT framing, CRC-8 binary encoding, exponential-backoff retries, and auto-reconnect over Web Bluetooth (or Sim BLE Relay).</p>
           </div>
           <div class="controls">
             <span class="badge ok" id="bleStateBadge">● ONLINE · BLE STANDBY</span>
             <button class="btn primary" id="btnPairBle" type="button">📡 Connect Real BLE Device</button>
+            <button class="btn" id="btnSimBleRelay" type="button">📶 Sim BLE Relay: OFF</button>
+            <select id="bleMtuSelect" aria-label="BLE ATT MTU size">
+              <option value="20" selected>MTU 20B</option>
+              <option value="64">MTU 64B</option>
+              <option value="185">MTU 185B</option>
+            </select>
             <button class="btn" id="btnOfflineToggle" type="button">🔌 Offline Mode: OFF</button>
             <button class="btn danger" id="btnTestBle" type="button">⚡ Test Offline + BLE Alert</button>
           </div>
+        </div>
+
+        <div class="sos-chain" id="bleMetricsBar" aria-label="BLE algorithm telemetry">
+          <span>Algo State:</span>
+          <span class="badge ok" id="bleAlgoState">STANDBY</span>
+          <span style="color:var(--text-muted)">|</span>
+          <span>Sent / Failed: <strong id="bleStatCounts">0 / 0</strong></span>
+          <span style="color:var(--text-muted)">|</span>
+          <span>Frames: <strong id="bleStatFrames">0</strong></span>
+          <span style="color:var(--text-muted)">|</span>
+          <span>Retries / Reconn: <strong id="bleStatRetries">0 / 0</strong></span>
+          <span style="color:var(--text-muted)">|</span>
+          <span>CRC-8 Hex: <code id="bleStatHex" style="font-size:11.5px">—</code></span>
         </div>
 
         <div class="ble-grid">
@@ -576,6 +661,40 @@
             <div class="ble-list" id="bleLog">
               <div class="ble-item"><span>Waiting for real BLE data or offline alert…</span></div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="SOS Emergency Fallback System">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">SOS Emergency System — Dual-Failure Escalation</h2>
+            <p class="panel-sub">Automatically activates when Network/Kafka is offline AND BLE delivery fails (visual banner, audio SOS siren &amp; persistent incident log).</p>
+          </div>
+          <div class="controls">
+            <span class="badge ok" id="sosStateBadge">● SOS ARMED · STANDBY</span>
+            <button class="btn" id="btnSosAudio" type="button">🔊 Siren: ON</button>
+            <button class="btn" id="btnBleFailToggle" type="button">⚠ Simulate BLE Fail: OFF</button>
+            <button class="btn danger" id="btnTestSos" type="button">🚨 Test Offline + BLE Fail → SOS</button>
+            <button class="btn danger" id="btnManualSos" type="button">🆘 Manual SOS</button>
+          </div>
+        </div>
+
+        <div class="sos-chain" aria-label="Fallback escalation chain">
+          <span>1. Network / Kafka:</span>
+          <span class="badge ok" id="chainNet">ONLINE</span>
+          <span class="sos-arrow">→</span>
+          <span>2. BLE Fallback:</span>
+          <span class="badge ok" id="chainBle">STANDBY</span>
+          <span class="sos-arrow">→</span>
+          <span>3. SOS Escalation:</span>
+          <span class="badge ok" id="chainSos">ARMED</span>
+        </div>
+
+        <div class="ble-box">
+          <h3>SOS Incident &amp; Dispatch Log</h3>
+          <div class="ble-list" id="sosLog">
+            <div class="ble-item"><span>No SOS emergencies triggered. System armed.</span></div>
           </div>
         </div>
       </section>
@@ -1069,11 +1188,365 @@
       }
     }
 
-    // --- BLE (Web Bluetooth + Simulated Demo Fallback) ---
+    // --- BLE (Complete Adaptive Algorithm) & SOS Emergency Escalation ---
     let simulatedOffline = false;
-    let pairedBle = null; // { name, device, writableChar, hrChar }
+    let simBleRelay = false;
+    let bleMtu = 20;
+    const BLE_MAX_RETRIES = 3;
+    const BLE_BACKOFF_BASE_MS = 200;
+    let pairedBle = null; // { name, device, writableChar, hrChar, spo2Char, tempChar, batteryChar, reconnecting }
     let lastBleDispatch = {};
     let bleLogs = [];
+    let bleMetrics = {
+      state: 'STANDBY',
+      sent: 0,
+      failed: 0,
+      frames: 0,
+      retries: 0,
+      reconnects: 0,
+      lastHex: '—'
+    };
+
+    function sleepMs(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function crc8Bytes(bytes) {
+      let crc = 0;
+      for (const b of bytes) {
+        crc ^= b;
+        for (let i = 0; i < 8; i++) {
+          crc = (crc & 0x80) ? (((crc << 1) ^ 0x07) & 0xff) : ((crc << 1) & 0xff);
+        }
+      }
+      return crc;
+    }
+
+    function encodeCompactBleFrame(patient) {
+      const pidNum = Number(String(patient.patientId || '0').replace(/\D+/g, '')) || 0;
+      const flags = ((patient.demoAlert ? 0x01 : 0x00) | 0x02) & 0xff;
+      const tempTenths = Math.round(Number(patient.temperature ?? 36.8) * 10);
+      const buf = new Uint8Array(13);
+      const dv = new DataView(buf.buffer);
+      dv.setUint8(0, 0xbe);
+      dv.setUint8(1, flags);
+      dv.setUint16(2, pidNum & 0xffff, false);
+      dv.setUint16(4, Math.max(0, Math.round(patient.heartRate ?? 0)) & 0xffff, false);
+      dv.setUint8(6, Math.max(0, Math.round(patient.spo2 ?? 0)) & 0xff);
+      dv.setUint16(7, Math.max(0, tempTenths) & 0xffff, false);
+      dv.setUint8(9, Math.max(0, Math.round(patient.respiratoryRate ?? 0)) & 0xff);
+      dv.setUint8(10, Math.max(0, Math.round(patient.bpSystolic ?? 0)) & 0xff);
+      dv.setUint8(11, Math.max(0, Math.round(patient.bpDiastolic ?? 0)) & 0xff);
+      dv.setUint8(12, crc8Bytes(buf.subarray(0, 12)));
+      return buf;
+    }
+
+    function bytesToHex(bytes) {
+      return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function chunkBlePayload(bytes, mtu = bleMtu) {
+      const chunkSize = Math.max(1, mtu - 2);
+      const total = Math.max(1, Math.ceil(bytes.length / chunkSize));
+      const frames = [];
+      for (let seq = 0; seq < total; seq++) {
+        const slice = bytes.subarray(seq * chunkSize, (seq + 1) * chunkSize);
+        const frame = new Uint8Array(2 + slice.length);
+        frame[0] = seq & 0xff;
+        frame[1] = total & 0xff;
+        frame.set(slice, 2);
+        frames.push(frame);
+      }
+      return frames;
+    }
+
+    function updateBleMetricsUI(state, cls = 'badge ok') {
+      bleMetrics.state = state;
+      const st = document.getElementById('bleAlgoState');
+      st.className = cls;
+      st.textContent = state;
+      document.getElementById('bleStatCounts').textContent = `${bleMetrics.sent} / ${bleMetrics.failed}`;
+      document.getElementById('bleStatFrames').textContent = `${bleMetrics.frames} (@${bleMtu}B)`;
+      document.getElementById('bleStatRetries').textContent = `${bleMetrics.retries} / ${bleMetrics.reconnects}`;
+      document.getElementById('bleStatHex').textContent = bleMetrics.lastHex;
+    }
+
+    const SOS_STORAGE_KEY = 'mededge_sos_incidents';
+    const SOS_COOLDOWN_MS = 10000;
+    let bleForceFail = false;
+    let lastSosDispatch = {};
+    let sosState = {
+      active: false,
+      acknowledged: false,
+      audioEnabled: true,
+      current: null,
+      incidents: [],
+      sirenTimer: null,
+      elapsedTimer: null,
+      audioCtx: null
+    };
+
+    try {
+      const savedSos = JSON.parse(localStorage.getItem(SOS_STORAGE_KEY) || '[]');
+      if (Array.isArray(savedSos)) sosState.incidents = savedSos.slice(0, 15);
+    } catch (_) {
+      sosState.incidents = [];
+    }
+
+    function saveSosIncidents() {
+      try {
+        localStorage.setItem(SOS_STORAGE_KEY, JSON.stringify(sosState.incidents.slice(0, 15)));
+      } catch (_) {}
+    }
+
+    function playSosPulse() {
+      if (!sosState.audioEnabled || !sosState.active || sosState.acknowledged) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!sosState.audioCtx) sosState.audioCtx = new AudioCtx();
+        if (sosState.audioCtx.state === 'suspended') {
+          sosState.audioCtx.resume().catch(() => {});
+        }
+        const ctx = sosState.audioCtx;
+        const now = ctx.currentTime;
+        // Short-short-short / long-long-long inspired urgent dual-tone alert
+        const pattern = [
+          [0.00, 0.11, 880], [0.16, 0.11, 880], [0.32, 0.11, 880],
+          [0.52, 0.24, 660], [0.82, 0.24, 660], [1.12, 0.24, 660]
+        ];
+        for (const [offset, dur, freq] of pattern) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + offset);
+          gain.gain.setValueAtTime(0.001, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.14, now + offset + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + dur + 0.02);
+        }
+      } catch (_) {}
+    }
+
+    function startSosSiren() {
+      stopSosSiren();
+      playSosPulse();
+      sosState.sirenTimer = setInterval(playSosPulse, 2400);
+    }
+
+    function stopSosSiren() {
+      if (sosState.sirenTimer) {
+        clearInterval(sosState.sirenTimer);
+        sosState.sirenTimer = null;
+      }
+    }
+
+    function formatElapsed(ms) {
+      const sec = Math.max(0, Math.floor(ms / 1000));
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updateFallbackChainUI(isOffline, bleStatus) {
+      const cNet = document.getElementById('chainNet');
+      const cBle = document.getElementById('chainBle');
+      const cSos = document.getElementById('chainSos');
+      const sosBadge = document.getElementById('sosStateBadge');
+
+      if (isOffline) {
+        cNet.className = 'badge alert';
+        cNet.textContent = 'OFFLINE';
+      } else {
+        cNet.className = 'badge ok';
+        cNet.textContent = 'ONLINE';
+      }
+
+      if (bleStatus === 'FAILED') {
+        cBle.className = 'badge alert';
+        cBle.textContent = 'FAILED';
+      } else if (bleStatus === 'CONNECTED') {
+        cBle.className = 'badge ok';
+        cBle.textContent = 'DELIVERED';
+      } else {
+        cBle.className = 'badge stale';
+        cBle.textContent = bleForceFail ? 'FORCED FAIL' : (pairedBle ? 'READY' : 'UNPAIRED');
+      }
+
+      if (sosState.active && !sosState.acknowledged) {
+        cSos.className = 'badge alert';
+        cSos.textContent = 'SOS ACTIVE';
+        sosBadge.className = 'badge alert';
+        sosBadge.textContent = '🚨 SOS ACTIVE';
+      } else if (sosState.active && sosState.acknowledged) {
+        cSos.className = 'badge stale';
+        cSos.textContent = 'ACKNOWLEDGED';
+        sosBadge.className = 'badge stale';
+        sosBadge.textContent = '✓ SOS ACKNOWLEDGED';
+      } else {
+        cSos.className = 'badge ok';
+        cSos.textContent = 'ARMED';
+        sosBadge.className = 'badge ok';
+        sosBadge.textContent = '● SOS ARMED · STANDBY';
+      }
+    }
+
+    function renderSosLog() {
+      const el = document.getElementById('sosLog');
+      el.replaceChildren();
+      if (!sosState.incidents.length) {
+        const empty = document.createElement('div');
+        empty.className = 'ble-item';
+        empty.innerHTML = '<span>No SOS emergencies triggered. System armed.</span>';
+        el.append(empty);
+        return;
+      }
+      for (const inc of sosState.incidents.slice(0, 8)) {
+        const row = document.createElement('div');
+        row.className = 'ble-item' + (inc.status === 'ACTIVE' ? ' target' : '');
+        const left = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = `${inc.patientId} · HR ${inc.vitals.heartRate} BPM · SpO₂ ${inc.vitals.spo2 ?? '—'}%`;
+        const detail = document.createElement('div');
+        detail.style.cssText = 'color:var(--text-muted);font-size:11px';
+        detail.textContent = `${new Date(inc.timestamp).toLocaleTimeString()} · ${inc.reason} · Channels: ${inc.channels.join(', ')}`;
+        left.append(title, detail);
+
+        const badge = document.createElement('span');
+        badge.className = inc.status === 'ACTIVE' ? 'badge alert' : (inc.status === 'ACKNOWLEDGED' ? 'badge stale' : 'badge ok');
+        badge.textContent = inc.status;
+        row.append(left, badge);
+        el.append(row);
+      }
+    }
+
+    function renderSosBanner() {
+      const banner = document.getElementById('sosBanner');
+      if (!sosState.active || !sosState.current) {
+        banner.classList.add('hidden');
+        banner.classList.remove('pulsing', 'acknowledged');
+        if (sosState.elapsedTimer) {
+          clearInterval(sosState.elapsedTimer);
+          sosState.elapsedTimer = null;
+        }
+        return;
+      }
+      const inc = sosState.current;
+      banner.classList.remove('hidden');
+      banner.classList.toggle('pulsing', !sosState.acknowledged);
+      banner.classList.toggle('acknowledged', sosState.acknowledged);
+
+      document.getElementById('sosBannerTitle').textContent = sosState.acknowledged
+        ? `✓ SOS ACKNOWLEDGED — Patient ${inc.patientId} (${inc.sosId})`
+        : `🚨 SOS EMERGENCY ACTIVE — Patient ${inc.patientId} (${inc.sosId})`;
+
+      const v = inc.vitals;
+      document.getElementById('sosBannerDetail').textContent =
+        `HR ${v.heartRate} BPM · SpO₂ ${v.spo2 ?? '—'}% · Temp ${v.temperature ?? '—'} °C · BP ${v.bpSystolic ?? '—'}/${v.bpDiastolic ?? '—'} mmHg · Reason: ${inc.reason}`;
+
+      const updateElapsed = () => {
+        if (!sosState.active || !sosState.current) return;
+        const elapsed = formatElapsed(Date.now() - sosState.current.timestamp);
+        document.getElementById('sosBannerMeta').textContent =
+          `Triggered at ${new Date(inc.timestamp).toLocaleTimeString()} · Elapsed: ${elapsed} · Active Channels: ${inc.channels.join(' | ')}`;
+      };
+      updateElapsed();
+      if (!sosState.elapsedTimer) {
+        sosState.elapsedTimer = setInterval(updateElapsed, 1000);
+      }
+      document.getElementById('btnSosAck').disabled = sosState.acknowledged;
+    }
+
+    function sendSosBrowserNotification(inc) {
+      if (!('Notification' in window)) return;
+      const show = () => {
+        try {
+          new Notification(`SOS EMERGENCY: ${inc.patientId}`, {
+            body: `HR ${inc.vitals.heartRate} BPM, SpO2 ${inc.vitals.spo2 ?? '—'}% (${inc.reason})`
+          });
+        } catch (_) {}
+      };
+      if (Notification.permission === 'granted') {
+        show();
+      } else if (Notification.permission === 'default') {
+        Notification.requestPermission().then(p => { if (p === 'granted') show(); }).catch(() => {});
+      }
+    }
+
+    function triggerSos(patient, bleReason) {
+      const now = Date.now();
+      const pid = patient.patientId || 'UNKNOWN';
+      if (now - (lastSosDispatch[pid] || 0) < SOS_COOLDOWN_MS && sosState.active) return;
+      lastSosDispatch[pid] = now;
+
+      const sosId = `SOS-${pid}-${Math.floor(now / 1000)}`;
+      const channels = ['VISUAL_BANNER', sosState.audioEnabled ? 'WEB_AUDIO_SIREN' : 'SIREN_MUTED', 'LOCAL_STORAGE'];
+      if ('Notification' in window && Notification.permission === 'granted') {
+        channels.push('BROWSER_NOTIFICATION');
+      }
+
+      const incident = {
+        sosId,
+        patientId: pid,
+        severity: 'CRITICAL',
+        reason: bleReason === 'MANUAL_SOS_TRIGGERED' ? 'MANUAL_SOS_TRIGGERED' : `NET_OFFLINE + ${bleReason}`,
+        fallbackChain: bleReason === 'MANUAL_SOS_TRIGGERED'
+          ? ['MANUAL_OVERRIDE', 'SOS_EMERGENCY']
+          : ['NETWORK_OFFLINE', `BLE_FAILED:${bleReason}`, 'SOS_EMERGENCY'],
+        channels,
+        vitals: {
+          heartRate: patient.heartRate ?? 0,
+          spo2: patient.spo2 ?? null,
+          temperature: patient.temperature ?? null,
+          respiratoryRate: patient.respiratoryRate ?? null,
+          bpSystolic: patient.bpSystolic ?? null,
+          bpDiastolic: patient.bpDiastolic ?? null
+        },
+        timestamp: now,
+        status: 'ACTIVE'
+      };
+
+      sosState.active = true;
+      sosState.acknowledged = false;
+      sosState.current = incident;
+      sosState.incidents.unshift(incident);
+      if (sosState.incidents.length > 15) sosState.incidents.pop();
+      saveSosIncidents();
+
+      renderSosLog();
+      renderSosBanner();
+      updateFallbackChainUI(true, 'FAILED');
+      startSosSiren();
+      sendSosBrowserNotification(incident);
+    }
+
+    function acknowledgeSos() {
+      if (!sosState.active || !sosState.current) return;
+      sosState.acknowledged = true;
+      sosState.current.status = 'ACKNOWLEDGED';
+      stopSosSiren();
+      saveSosIncidents();
+      renderSosLog();
+      renderSosBanner();
+      updateFallbackChainUI(simulatedOffline, bleForceFail ? 'FAILED' : 'STANDBY');
+    }
+
+    function resolveSos() {
+      if (sosState.current) {
+        sosState.current.status = 'RESOLVED';
+      }
+      sosState.active = false;
+      sosState.acknowledged = false;
+      sosState.current = null;
+      stopSosSiren();
+      saveSosIncidents();
+      renderSosLog();
+      renderSosBanner();
+      updateFallbackChainUI(simulatedOffline, 'STANDBY');
+    }
 
     function updateBleBadge(isOffline, scanning = false) {
       const badge = document.getElementById('bleStateBadge');
@@ -1082,7 +1555,9 @@
         badge.textContent = '📡 SENDING BLE ALERT';
       } else if (isOffline) {
         badge.className = 'badge stale';
-        badge.textContent = pairedBle ? `🔌 OFFLINE · ${pairedBle.name}` : '🔌 OFFLINE · DEMO FALLBACK';
+        badge.textContent = bleForceFail
+          ? '⚠ BLE FAILED · SOS ESCALATION'
+          : (pairedBle ? `🔌 OFFLINE · ${pairedBle.name}` : '🔌 OFFLINE · NO BLE PAIRED');
       } else {
         badge.className = 'badge ok';
         badge.textContent = pairedBle ? `● CONNECTED · ${pairedBle.name}` : '● ONLINE · BLE STANDBY';
@@ -1097,7 +1572,17 @@
       for (const item of bleLogs) {
         const row = document.createElement('div');
         row.className = 'ble-item';
-        row.innerHTML = `<div><strong>${item.title}</strong><div style="color:var(--text-muted);font-size:11px">${item.detail}</div></div><span class="${item.badgeCls}">${item.badgeText}</span>`;
+        const left = document.createElement('div');
+        const strong = document.createElement('strong');
+        strong.textContent = item.title;
+        const sub = document.createElement('div');
+        sub.style.cssText = 'color:var(--text-muted);font-size:11px';
+        sub.textContent = item.detail;
+        left.append(strong, sub);
+        const sp = document.createElement('span');
+        sp.className = item.badgeCls;
+        sp.textContent = item.badgeText;
+        row.append(left, sp);
         el.append(row);
       }
     }
@@ -1116,72 +1601,314 @@
       return is16Bit ? value.getUint16(1, true) : value.getUint8(1);
     }
 
-    async function dispatchBleAlert(patient) {
-      const now = Date.now();
-      if (now - (lastBleDispatch[patient.patientId] || 0) < 5000) return;
-      lastBleDispatch[patient.patientId] = now;
-      updateBleBadge(true, true);
-
-      if (pairedBle && pairedBle.writableChar) {
-        try {
-          const payload = new TextEncoder().encode(JSON.stringify({
-            p: patient.patientId,
-            hr: patient.heartRate,
-            spo2: patient.spo2,
-            temp: patient.temperature,
-            offline: true
-          }));
-          await pairedBle.writableChar.writeValue(payload);
-          addBleLog(
-            `${patient.patientId} (${patient.heartRate} BPM) → ${pairedBle.name}`,
-            `${new Date().toLocaleTimeString()} · WEB_BLUETOOTH (Real GATT Write)`
-          );
-          updateBleBadge(true, false);
-          return;
-        } catch (err) {
-          addBleLog(
-            `GATT Write failed on ${pairedBle.name}`,
-            `${new Date().toLocaleTimeString()} · ${err.message}`,
-            'WRITE ERR',
-            'badge alert'
-          );
-        }
-      } else if (pairedBle && !pairedBle.writableChar) {
-        addBleLog(
-          `${pairedBle.name} has no writable GATT characteristic`,
-          `${new Date().toLocaleTimeString()} · Open nRF Connect GATT Server on phone`,
-          'NO WRITE CHAR',
-          'badge stale'
-        );
-        setTimeout(() => updateBleBadge(true, false), 500);
-        return;
-      }
-
-      if (!pairedBle) {
-        renderBleTarget(
-          'Simulated BLE Test Receiver (Demo)',
-          'Software-only fallback (no physical BLE adapter/GATT server paired)',
-          'SIMULATED',
-          false
-        );
-      }
-      addBleLog(
-        `${patient.patientId} (${patient.heartRate} BPM, SpO₂ ${patient.spo2 ?? '—'}%) → Demo Receiver`,
-        `${new Date().toLocaleTimeString()} · SIMULATED_BLE_FALLBACK`,
-        'SIMULATED',
-        'badge stale'
-      );
-      setTimeout(() => updateBleBadge(true, false), 500);
+    function parseIeee11073Float(value, offset) {
+      const raw = value.getUint32(offset, true);
+      let mantissa = raw & 0x00ffffff;
+      if (mantissa & 0x00800000) mantissa |= ~0x00ffffff;
+      const exponent = (raw >> 24) << 24 >> 24;
+      return Number((mantissa * Math.pow(10, exponent)).toFixed(1));
     }
 
-    function checkBleFallback(patients, isOffline) {
-      updateBleBadge(isOffline, false);
-      if (!isOffline) return;
-      for (const p of patients) {
-        if (p.demoAlert || p.heartRate > 110 || (p.spo2 > 0 && p.spo2 < 93) || p.temperature > 38.0) {
-          dispatchBleAlert(p);
+    async function discoverBleGatt(server) {
+      let writableChar = null;
+      let hrChar = null;
+      let spo2Char = null;
+      let tempChar = null;
+      let batteryChar = null;
+      let services = [];
+      let svcError = '';
+      try {
+        services = await server.getPrimaryServices();
+      } catch (e) { svcError = e.message; }
+      const foundSvcs = services.map(s => s.uuid.slice(4, 8)).join(', ') || (svcError ? 'err: ' + svcError : 'none');
+      for (const svc of services) {
+        const chars = await svc.getCharacteristics();
+        for (const c of chars) {
+          if (!writableChar && (c.properties.write || c.properties.writeWithoutResponse)) {
+            writableChar = c;
+          }
+          if (c.uuid.includes('2a37') && c.properties.notify) hrChar = c;
+          if ((c.uuid.includes('2a5e') || c.uuid.includes('2a5f')) && (c.properties.notify || c.properties.indicate)) spo2Char = c;
+          if (c.uuid.includes('2a1c') && (c.properties.indicate || c.properties.notify)) tempChar = c;
+          if (c.uuid.includes('2a19') && (c.properties.notify || c.properties.read)) batteryChar = c;
         }
       }
+      return { writableChar, hrChar, spo2Char, tempChar, batteryChar, foundSvcs };
+    }
+
+    async function attachBleSensorListeners(bleInfo) {
+      const ensureSimReading = (patch) => {
+        if (mode !== 'sim') setMode('sim');
+        const arr = simState.series.P101;
+        const prev = arr.at(-1) || { heartRate: 78, spo2: 98, temperature: 36.8, respiratoryRate: 16, bpSystolic: 118, bpDiastolic: 76 };
+        const next = {
+          timestamp: Date.now(),
+          heartRate: patch.heartRate ?? prev.heartRate,
+          spo2: patch.spo2 ?? prev.spo2,
+          temperature: patch.temperature ?? prev.temperature,
+          respiratoryRate: prev.respiratoryRate,
+          bpSystolic: prev.bpSystolic,
+          bpDiastolic: prev.bpDiastolic,
+          demoAlert: false
+        };
+        next.demoAlert = next.heartRate > 110 || next.spo2 < 93 || next.temperature > 38.0;
+        arr.push(next);
+        if (arr.length > MAX_POINTS) arr.shift();
+      };
+
+      if (bleInfo.hrChar) {
+        await bleInfo.hrChar.startNotifications();
+        bleInfo.hrChar.addEventListener('characteristicvaluechanged', (ev) => {
+          const hr = parseHeartRateMeasurement(ev.target.value);
+          ensureSimReading({ heartRate: hr });
+          addBleLog(`Live BLE HR: ${hr} BPM → P101`, `${new Date().toLocaleTimeString()} · GATT 0x2A37 Notify`, 'LIVE HR', 'badge ok');
+        });
+      }
+      if (bleInfo.spo2Char) {
+        await bleInfo.spo2Char.startNotifications();
+        bleInfo.spo2Char.addEventListener('characteristicvaluechanged', (ev) => {
+          if (ev.target.value.byteLength >= 3) {
+            const spo2 = ev.target.value.getUint8(1);
+            if (spo2 >= 50 && spo2 <= 100) {
+              ensureSimReading({ spo2 });
+              addBleLog(`Live BLE SpO₂: ${spo2}% → P101`, `${new Date().toLocaleTimeString()} · GATT PulseOx Notify`, 'LIVE SpO₂', 'badge ok');
+            }
+          }
+        });
+      }
+      if (bleInfo.tempChar) {
+        await bleInfo.tempChar.startNotifications();
+        bleInfo.tempChar.addEventListener('characteristicvaluechanged', (ev) => {
+          if (ev.target.value.byteLength >= 5) {
+            const temp = parseIeee11073Float(ev.target.value, 1);
+            if (temp >= 30 && temp <= 45) {
+              ensureSimReading({ temperature: temp });
+              addBleLog(`Live BLE Temp: ${temp} °C → P101`, `${new Date().toLocaleTimeString()} · GATT 0x2A1C`, 'LIVE TEMP', 'badge ok');
+            }
+          }
+        });
+      }
+      if (bleInfo.batteryChar && bleInfo.batteryChar.properties.read) {
+        try {
+          const bv = await bleInfo.batteryChar.readValue();
+          addBleLog(`${bleInfo.name} Battery: ${bv.getUint8(0)}%`, `${new Date().toLocaleTimeString()} · GATT 0x2A19`, 'BATTERY', 'badge ok');
+        } catch (_) {}
+      }
+    }
+
+    async function reconnectBleGatt(bleInfo) {
+      if (!bleInfo || !bleInfo.device || bleInfo.reconnecting) return false;
+      bleInfo.reconnecting = true;
+      updateBleMetricsUI('RECONNECTING', 'badge stale');
+      for (let attempt = 1; attempt <= BLE_MAX_RETRIES; attempt++) {
+        bleMetrics.reconnects += 1;
+        updateBleMetricsUI(`RECONN ${attempt}/${BLE_MAX_RETRIES}`, 'badge stale');
+        try {
+          const server = await bleInfo.device.gatt.connect();
+          const gatt = await discoverBleGatt(server);
+          bleInfo.writableChar = gatt.writableChar;
+          bleInfo.hrChar = gatt.hrChar;
+          bleInfo.spo2Char = gatt.spo2Char;
+          bleInfo.tempChar = gatt.tempChar;
+          bleInfo.batteryChar = gatt.batteryChar;
+          await attachBleSensorListeners(bleInfo);
+          bleInfo.reconnecting = false;
+          renderBleTarget(bleInfo.name, `Reconnected (attempt ${attempt})`, 'CONNECTED', true);
+          addBleLog(`Reconnected to ${bleInfo.name}`, `${new Date().toLocaleTimeString()} · Auto-reconnect succeeded`, 'RECONNECTED', 'badge ok');
+          updateBleMetricsUI('DELIVERED', 'badge ok');
+          return true;
+        } catch (_) {
+          await sleepMs(BLE_BACKOFF_BASE_MS * Math.pow(2, attempt - 1));
+        }
+      }
+      bleInfo.reconnecting = false;
+      addBleLog(`Lost BLE link to ${bleInfo.name}`, `${new Date().toLocaleTimeString()} · Auto-reconnect exhausted → SOS ready`, 'DISCONNECTED', 'badge alert');
+      updateBleMetricsUI('FAILED → SOS', 'badge alert');
+      return false;
+    }
+
+    async function writeGattChunkWithRetry(writableChar, frameBytes) {
+      let lastErr = null;
+      for (let attempt = 1; attempt <= BLE_MAX_RETRIES; attempt++) {
+        try {
+          if (writableChar.properties.write && writableChar.writeValueWithResponse) {
+            await writableChar.writeValueWithResponse(frameBytes);
+          } else if (writableChar.properties.writeWithoutResponse && writableChar.writeValueWithoutResponse) {
+            await writableChar.writeValueWithoutResponse(frameBytes);
+          } else {
+            await writableChar.writeValue(frameBytes);
+          }
+          return { ok: true, retries: attempt - 1 };
+        } catch (err) {
+          lastErr = err;
+          if (attempt < BLE_MAX_RETRIES) {
+            bleMetrics.retries += 1;
+            updateBleMetricsUI(`RETRY ${attempt}/${BLE_MAX_RETRIES}`, 'badge stale');
+            await sleepMs(BLE_BACKOFF_BASE_MS * Math.pow(2, attempt - 1));
+          }
+        }
+      }
+      return { ok: false, error: lastErr ? lastErr.message : 'GATT_WRITE_ERROR' };
+    }
+
+    async function dispatchBleAlert(patient) {
+      const now = Date.now();
+      if (now - (lastBleDispatch[patient.patientId] || 0) < 5000) {
+        return {
+          ok: !bleForceFail && (Boolean(pairedBle && pairedBle.writableChar) || simBleRelay),
+          skipped: true,
+          reason: 'COOLDOWN'
+        };
+      }
+      lastBleDispatch[patient.patientId] = now;
+      updateBleBadge(true, true);
+      updateBleMetricsUI('FRAMING', 'badge stale');
+
+      // Stage 1: Build compact 13B CRC-8 binary frame + MTU-chunked JSON frames
+      const compactFrame = encodeCompactBleFrame(patient);
+      bleMetrics.lastHex = bytesToHex(compactFrame);
+      const jsonBytes = new TextEncoder().encode(JSON.stringify({
+        p: patient.patientId,
+        hr: patient.heartRate,
+        spo2: patient.spo2,
+        temp: patient.temperature,
+        ts: patient.timestamp,
+        offline: true
+      }));
+      const gattFrames = chunkBlePayload(jsonBytes, bleMtu);
+
+      if (bleForceFail) {
+        bleMetrics.failed += 1;
+        updateBleMetricsUI('FAILED → SOS', 'badge alert');
+        addBleLog(
+          `${patient.patientId} BLE algorithm failed (simulated)`,
+          `${new Date().toLocaleTimeString()} · ${gattFrames.length} frames @ ${bleMtu}B MTU · BLE_FORCE_FAIL → SOS`,
+          'BLE FAIL',
+          'badge alert'
+        );
+        setTimeout(() => updateBleBadge(true, false), 400);
+        return { ok: false, reason: 'BLE_SIMULATED_FAILURE' };
+      }
+
+      // Stage 2: Real Web Bluetooth GATT transmission (auto-reconnect + chunked retry/backoff)
+      if (pairedBle) {
+        if (!pairedBle.device.gatt.connected) {
+          const reconnected = await reconnectBleGatt(pairedBle);
+          if (!reconnected) {
+            bleMetrics.failed += 1;
+            updateBleMetricsUI('FAILED → SOS', 'badge alert');
+            return { ok: false, reason: 'BLE_RECONNECT_FAILED' };
+          }
+        }
+        if (!pairedBle.writableChar) {
+          bleMetrics.failed += 1;
+          updateBleMetricsUI('FAILED → SOS', 'badge alert');
+          addBleLog(
+            `${pairedBle.name} has no writable GATT characteristic`,
+            `${new Date().toLocaleTimeString()} · Escalating to SOS`,
+            'NO WRITE CHAR',
+            'badge alert'
+          );
+          setTimeout(() => updateBleBadge(true, false), 400);
+          return { ok: false, reason: 'BLE_NO_WRITABLE_CHAR' };
+        }
+
+        updateBleMetricsUI('TRANSMITTING', 'badge stale');
+        // Send compact 13B CRC-8 frame first if MTU allows, then chunked JSON frames
+        const txFrames = [compactFrame, ...gattFrames];
+        for (const frame of txFrames) {
+          const wr = await writeGattChunkWithRetry(pairedBle.writableChar, frame);
+          if (!wr.ok) {
+            bleMetrics.failed += 1;
+            updateBleMetricsUI('FAILED → SOS', 'badge alert');
+            addBleLog(
+              `GATT Write failed on ${pairedBle.name} after ${BLE_MAX_RETRIES} retries`,
+              `${new Date().toLocaleTimeString()} · ${wr.error} → Escalating to SOS`,
+              'WRITE ERR',
+              'badge alert'
+            );
+            updateBleBadge(true, false);
+            return { ok: false, reason: 'BLE_GATT_WRITE_FAILED' };
+          }
+          bleMetrics.frames += 1;
+        }
+        bleMetrics.sent += 1;
+        updateBleMetricsUI('DELIVERED', 'badge ok');
+        addBleLog(
+          `${patient.patientId} (${patient.heartRate} BPM) → ${pairedBle.name}`,
+          `${new Date().toLocaleTimeString()} · ${txFrames.length} GATT frames @ ${bleMtu}B MTU (CRC-8 OK)`,
+          '✓ GATT SENT',
+          'badge ok'
+        );
+        updateBleBadge(true, false);
+        return { ok: true, reason: 'WEB_BLUETOOTH_GATT' };
+      }
+
+      // Stage 3: Simulated BLE Mesh Relay mode (if explicitly enabled for testing without hardware)
+      if (simBleRelay) {
+        updateBleMetricsUI('TRANSMITTING', 'badge stale');
+        await sleepMs(80);
+        bleMetrics.frames += gattFrames.length + 1;
+        bleMetrics.sent += 1;
+        updateBleMetricsUI('DELIVERED', 'badge ok');
+        renderBleTarget(
+          'Simulated BLE Relay Node (Demo)',
+          `Framing: 13B CRC-8 + ${gattFrames.length} chunk(s) @ ${bleMtu}B MTU · Retries: 0`,
+          'BLE DELIVERED',
+          true
+        );
+        addBleLog(
+          `${patient.patientId} (${patient.heartRate} BPM, SpO₂ ${patient.spo2 ?? '—'}%) → Sim BLE Relay`,
+          `${new Date().toLocaleTimeString()} · 1+ ${gattFrames.length} frames @ ${bleMtu}B MTU · CRC ${bleMetrics.lastHex.slice(-2)}`,
+          '✓ RELAY OK',
+          'badge ok'
+        );
+        updateBleBadge(true, false);
+        return { ok: true, reason: 'SIM_BLE_RELAY' };
+      }
+
+      // Stage 4: No BLE device paired and Sim Relay OFF -> BLE fails and escalates to SOS
+      bleMetrics.failed += 1;
+      updateBleMetricsUI('FAILED → SOS', 'badge alert');
+      renderBleTarget(
+        'No Real BLE GATT Device Paired',
+        'Pair a BLE device or turn ON Sim BLE Relay; otherwise SOS takes over',
+        'BLE UNAVAILABLE',
+        false
+      );
+      addBleLog(
+        `${patient.patientId} (${patient.heartRate} BPM, SpO₂ ${patient.spo2 ?? '—'}%) — BLE unavailable`,
+        `${new Date().toLocaleTimeString()} · Framed ${gattFrames.length} chunks, no BLE link → Escalating to SOS`,
+        'BLE FAIL',
+        'badge alert'
+      );
+      setTimeout(() => updateBleBadge(true, false), 400);
+      return { ok: false, reason: 'NO_BLE_DEVICE_PAIRED' };
+    }
+
+    async function checkBleFallback(patients, isOffline) {
+      updateBleBadge(isOffline, false);
+      if (!isOffline) {
+        updateFallbackChainUI(false, pairedBle ? 'CONNECTED' : (simBleRelay ? 'READY' : 'STANDBY'));
+        updateBleMetricsUI('STANDBY', 'badge ok');
+        return;
+      }
+      let anyAlert = false;
+      let lastBleStatus = bleForceFail ? 'FAILED' : 'STANDBY';
+      for (const p of patients) {
+        if (p.demoAlert || p.heartRate > 110 || (p.spo2 > 0 && p.spo2 < 93) || p.temperature > 38.0) {
+          anyAlert = true;
+          const res = await dispatchBleAlert(p);
+          if (res.ok) {
+            lastBleStatus = 'CONNECTED';
+            updateFallbackChainUI(true, 'CONNECTED');
+          } else {
+            lastBleStatus = 'FAILED';
+            if (!res.skipped) triggerSos(p, res.reason);
+          }
+        }
+      }
+      if (!anyAlert) updateFallbackChainUI(true, lastBleStatus);
     }
 
     document.getElementById('btnPairBle').onclick = async () => {
@@ -1205,36 +1932,30 @@
           ]
         });
         const server = await device.gatt.connect();
-        let writableChar = null;
-        let hrChar = null;
-        let services = [];
-        let svcError = '';
-        try {
-          services = await server.getPrimaryServices();
-        } catch (e) { svcError = e.message; }
-        const foundSvcs = services.map(s => s.uuid.slice(4, 8)).join(', ') || (svcError ? 'err: ' + svcError : 'none');
-        for (const svc of services) {
-          const chars = await svc.getCharacteristics();
-          for (const c of chars) {
-            if (!writableChar && (c.properties.write || c.properties.writeWithoutResponse)) {
-              writableChar = c;
-            }
-            if (c.uuid.includes('2a37') && c.properties.notify) {
-              hrChar = c;
-            }
-          }
-        }
-        pairedBle = { name: device.name || 'Real BLE Device', device, writableChar, hrChar };
-        const caps = [hrChar ? 'HR Notify' : null, writableChar ? 'GATT Write' : null].filter(Boolean).join(' + ');
-        if (!writableChar && !hrChar) {
+        const gatt = await discoverBleGatt(server);
+        pairedBle = { name: device.name || 'Real BLE Device', device, ...gatt, reconnecting: false };
+
+        device.addEventListener('gattserverdisconnected', () => {
+          addBleLog(`${pairedBle.name} disconnected`, `${new Date().toLocaleTimeString()} · Attempting auto-reconnect…`, 'LINK LOST', 'badge stale');
+          if (simulatedOffline) reconnectBleGatt(pairedBle);
+        });
+
+        const caps = [
+          gatt.hrChar ? 'HR' : null,
+          gatt.spo2Char ? 'SpO₂' : null,
+          gatt.tempChar ? 'Temp' : null,
+          gatt.writableChar ? 'GATT Write' : null
+        ].filter(Boolean).join(' + ');
+
+        if (!caps) {
           renderBleTarget(
             pairedBle.name,
-            `Connected (services: ${foundSvcs}) — NO writable GATT characteristic found`,
+            `Connected (services: ${gatt.foundSvcs}) — NO readable/writable GATT characteristic found`,
             'NO GATT CHAR',
             false
           );
           addBleLog(
-            `Paired ${pairedBle.name} (services: ${foundSvcs})`,
+            `Paired ${pairedBle.name} (services: ${gatt.foundSvcs})`,
             `${new Date().toLocaleTimeString()} · Add a Write characteristic in nRF Connect (0x1811 / 0x1802 / Nordic UART)`,
             'NO WRITE',
             'badge stale'
@@ -1244,26 +1965,24 @@
           addBleLog(`Paired ${pairedBle.name}`, `${new Date().toLocaleTimeString()} · WEB_BLUETOOTH (${caps})`, 'PAIRED', 'badge ok');
         }
         updateBleBadge(simulatedOffline, false);
-
-        if (hrChar) {
-          await hrChar.startNotifications();
-          hrChar.addEventListener('characteristicvaluechanged', (ev) => {
-            const hr = parseHeartRateMeasurement(ev.target.value);
-            if (mode !== 'sim') setMode('sim');
-            const arr = simState.series.P101;
-            const now = Date.now();
-            arr.push({
-              timestamp: now, heartRate: hr, spo2: 98, temperature: 36.8,
-              respiratoryRate: 16, bpSystolic: 118, bpDiastolic: 76, demoAlert: hr > 110
-            });
-            if (arr.length > MAX_POINTS) arr.shift();
-            addBleLog(`Live BLE HR: ${hr} BPM → P101`, `${new Date().toLocaleTimeString()} · WEB_BLUETOOTH Notify`, 'LIVE HR', 'badge ok');
-          });
-        }
+        await attachBleSensorListeners(pairedBle);
       } catch (err) {
         document.getElementById('bleSubtitle').textContent =
           'BLE pairing cancelled or unavailable (' + err.message + ').';
       }
+    };
+
+    document.getElementById('btnSimBleRelay').onclick = () => {
+      simBleRelay = !simBleRelay;
+      const btn = document.getElementById('btnSimBleRelay');
+      btn.textContent = simBleRelay ? '📶 Sim BLE Relay: ON' : '📶 Sim BLE Relay: OFF';
+      btn.classList.toggle('primary', simBleRelay);
+      tick();
+    };
+
+    document.getElementById('bleMtuSelect').onchange = (e) => {
+      bleMtu = Number(e.target.value);
+      updateBleMetricsUI(bleMetrics.state);
     };
 
     document.getElementById('btnOfflineToggle').onclick = () => {
@@ -1276,6 +1995,16 @@
 
     document.getElementById('btnTestBle').onclick = () => {
       simulatedOffline = true;
+      bleForceFail = false;
+      if (!pairedBle) {
+        simBleRelay = true;
+        const relayBtn = document.getElementById('btnSimBleRelay');
+        relayBtn.textContent = '📶 Sim BLE Relay: ON';
+        relayBtn.classList.add('primary');
+      }
+      const failBtn = document.getElementById('btnBleFailToggle');
+      failBtn.textContent = '⚠ Simulate BLE Fail: OFF';
+      failBtn.classList.remove('danger');
       const btn = document.getElementById('btnOfflineToggle');
       btn.textContent = '🔌 Offline Mode: ON';
       btn.classList.add('danger');
@@ -1286,6 +2015,58 @@
       if (paused) { paused = false; document.getElementById('btnPause').textContent = '⏸ Pause'; }
       tick();
     };
+
+    document.getElementById('btnSosAudio').onclick = () => {
+      sosState.audioEnabled = !sosState.audioEnabled;
+      const btn = document.getElementById('btnSosAudio');
+      btn.textContent = sosState.audioEnabled ? '🔊 Siren: ON' : '🔇 Siren: OFF';
+      if (!sosState.audioEnabled) stopSosSiren();
+      else if (sosState.active && !sosState.acknowledged) startSosSiren();
+    };
+
+    document.getElementById('btnBleFailToggle').onclick = () => {
+      bleForceFail = !bleForceFail;
+      const btn = document.getElementById('btnBleFailToggle');
+      btn.textContent = bleForceFail ? '⚠ Simulate BLE Fail: ON' : '⚠ Simulate BLE Fail: OFF';
+      btn.classList.toggle('danger', bleForceFail);
+      updateFallbackChainUI(simulatedOffline, bleForceFail ? 'FAILED' : 'STANDBY');
+      tick();
+    };
+
+    document.getElementById('btnTestSos').onclick = () => {
+      simulatedOffline = true;
+      bleForceFail = true;
+      const offBtn = document.getElementById('btnOfflineToggle');
+      offBtn.textContent = '🔌 Offline Mode: ON';
+      offBtn.classList.add('danger');
+      const bleBtn = document.getElementById('btnBleFailToggle');
+      bleBtn.textContent = '⚠ Simulate BLE Fail: ON';
+      bleBtn.classList.add('danger');
+      if (activeView !== 'all') setView('all');
+      if (mode !== 'sim') setMode('sim');
+      simState.spikes.P102 = 4;
+      lastBleDispatch.P102 = 0;
+      lastSosDispatch.P102 = 0;
+      if (paused) { paused = false; document.getElementById('btnPause').textContent = '⏸ Pause'; }
+      tick();
+    };
+
+    document.getElementById('btnManualSos').onclick = () => {
+      const currentList = mode === 'sim'
+        ? PATIENT_IDS.map(pid => ({
+            patientId: pid,
+            ...(simState.series[pid].at(-1) || { heartRate: 80, spo2: 98, temperature: 36.8, bpSystolic: 120, bpDiastolic: 80, respiratoryRate: 16 })
+          }))
+        : (liveCache.patients || []);
+      const target = currentList.find(p => p.patientId === (activeView === 'all' ? 'P102' : activeView))
+        || currentList[0]
+        || { patientId: 'P102', heartRate: 0, spo2: null, temperature: null };
+      lastSosDispatch[target.patientId] = 0;
+      triggerSos(target, 'MANUAL_SOS_TRIGGERED');
+    };
+
+    document.getElementById('btnSosAck').onclick = acknowledgeSos;
+    document.getElementById('btnSosResolve').onclick = resolveSos;
 
     function renderAll(data) {
       const patients = data.patients || [];
@@ -1380,6 +2161,7 @@
     const hashMatch = location.hash.match(/patient=(P\d+)/);
     if (hashMatch && PATIENT_IDS.includes(hashMatch[1])) setView(hashMatch[1]);
 
+    renderSosLog();
     tick();
     restartTimer();
   </script>

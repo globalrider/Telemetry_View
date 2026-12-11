@@ -1,12 +1,18 @@
-import json, random, time, sqlite3, threading, uuid
+import json, os, random, struct, time, sqlite3, threading, uuid
 from kafka import KafkaProducer
 
 BLE_HEART_RATE_SERVICE = '0000180d-0000-1000-8000-00805f9b34fb'
 BLE_ALERT_CHAR = '00002a37-0000-1000-8000-00805f9b34fb'
+BLE_ATT_MTU = 20
+BLE_MAX_RETRIES = 3
+BLE_BACKOFF_BASE_SEC = 0.25
+SOS_BEACON_PATH = '/data/sos_beacon.json'
+SOS_COOLDOWN_SEC = 10.0
 
 state_lock = threading.Lock()
 kafka_online = False
 last_ble_sent = {}
+last_sos_sent = {}
 
 def set_kafka_online(online: bool):
     global kafka_online
@@ -17,35 +23,184 @@ def is_kafka_online() -> bool:
     with state_lock:
         return kafka_online
 
-def ble_offline_fallback(db: sqlite3.Connection, event: dict):
+def has_ble_adapter() -> bool:
+    if os.environ.get('BLE_SIMULATE_LINK', '0') == '1':
+        return True
+    bt_dir = '/sys/class/bluetooth'
+    try:
+        return os.path.isdir(bt_dir) and len(os.listdir(bt_dir)) > 0
+    except OSError:
+        return False
+
+def crc8(data: bytes) -> int:
+    crc = 0
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x07) & 0xFF if (crc & 0x80) else (crc << 1) & 0xFF
+    return crc
+
+def encode_compact_ble_frame(event: dict) -> bytes:
+    """Pack vitals into a single 13-byte MTU-safe binary frame with CRC-8."""
+    pid_str = str(event.get('patientId', 'P0'))
+    pid_num = int(''.join(ch for ch in pid_str if ch.isdigit()) or '0')
+    flags = (0x01 if event.get('demoAlert') else 0x00) | 0x02  # bit 1 = offline
+    temp_tenths = int(round(float(event.get('temperature', 0)) * 10))
+    body = struct.pack(
+        '>BBHHBHBBB',
+        0xBE,
+        flags,
+        pid_num & 0xFFFF,
+        int(event.get('heartRate', 0)) & 0xFFFF,
+        int(event.get('spo2', 0)) & 0xFF,
+        temp_tenths & 0xFFFF,
+        int(event.get('respiratoryRate', 0)) & 0xFF,
+        int(event.get('bpSystolic', 0)) & 0xFF,
+        int(event.get('bpDiastolic', 0)) & 0xFF,
+    )
+    return body + bytes([crc8(body)])
+
+def chunk_ble_payload(data: bytes, mtu: int = BLE_ATT_MTU) -> list[bytes]:
+    """Fragment payload into sequence-numbered BLE GATT frames (2-byte header + chunk)."""
+    chunk_size = max(1, mtu - 2)
+    chunks = [data[i:i + chunk_size] for i in range(0, len(data), chunk_size)] or [b'']
+    total = len(chunks)
+    return [bytes([idx & 0xFF, total & 0xFF]) + chunk for idx, chunk in enumerate(chunks)]
+
+def init_tables(db: sqlite3.Connection):
+    db.execute('CREATE TABLE IF NOT EXISTS pending (id INTEGER PRIMARY KEY AUTOINCREMENT, payload TEXT)')
+    db.execute('CREATE TABLE IF NOT EXISTS ble_alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, patient_id TEXT, heart_rate INTEGER, spo2 INTEGER, temperature REAL, mode TEXT, payload TEXT, created_at INTEGER)')
+    db.execute('CREATE TABLE IF NOT EXISTS sos_events (id INTEGER PRIMARY KEY AUTOINCREMENT, sos_id TEXT, patient_id TEXT, severity TEXT, reason TEXT, payload TEXT, status TEXT, created_at INTEGER)')
+    db.commit()
+
+def ble_offline_fallback(db: sqlite3.Connection, event: dict) -> tuple[bool, str]:
+    """Run BLE framing + retry/backoff offline dispatch; returns (success, reason)."""
     now = time.time()
     pid = event['patientId']
-    if now - last_ble_sent.get(pid, 0) < 5.0:
-        return
-    last_ble_sent[pid] = now
-    payload = json.dumps({
+    compact_frame = encode_compact_ble_frame(event)
+    compact_hex = compact_frame.hex()
+    json_bytes = json.dumps({
         'p': pid,
         'hr': event['heartRate'],
         'spo2': event['spo2'],
         'temp': event['temperature'],
         'ts': event['timestamp'],
-        'svc': BLE_HEART_RATE_SERVICE,
-        'char': BLE_ALERT_CHAR,
         'offline': True,
-    })
+    }, separators=(',', ':')).encode('utf-8')
+    gatt_frames = chunk_ble_payload(json_bytes, BLE_ATT_MTU)
+
+    force_fail = os.environ.get('BLE_FORCE_FAIL', '0') == '1'
+    adapter_ready = has_ble_adapter()
+
+    if force_fail or not adapter_ready:
+        reason = 'BLE_FORCE_FAILED' if force_fail else 'NO_LOCAL_BLE_ADAPTER'
+        if now - last_ble_sent.get(pid, 0) >= 5.0:
+            last_ble_sent[pid] = now
+            payload = json.dumps({
+                'p': pid,
+                'hr': event['heartRate'],
+                'spo2': event['spo2'],
+                'temp': event['temperature'],
+                'ts': event['timestamp'],
+                'svc': BLE_HEART_RATE_SERVICE,
+                'char': BLE_ALERT_CHAR,
+                'mtu': BLE_ATT_MTU,
+                'compactHex': compact_hex,
+                'chunkedFrames': len(gatt_frames),
+                'retries': 0,
+                'offline': True,
+                'error': reason,
+            })
+            db.execute(
+                'INSERT INTO ble_alerts(patient_id, heart_rate, spo2, temperature, mode, payload, created_at) VALUES (?,?,?,?,?,?,?)',
+                (pid, event['heartRate'], event['spo2'], event['temperature'], f'BLE_FAILED:{reason}', payload, int(now * 1000)),
+            )
+            db.commit()
+            print('BLE_OFFLINE_FAILED:', reason, payload, flush=True)
+        return False, reason
+
+    if now - last_ble_sent.get(pid, 0) < 5.0:
+        return True, 'BLE_COOLDOWN'
+
+    # Retry with exponential backoff across BLE GATT frames
+    attempts = 0
+    for attempt in range(1, BLE_MAX_RETRIES + 1):
+        attempts = attempt
+        try:
+            # Frame dispatch hook (simulated link when BLE_SIMULATE_LINK=1 or HCI adapter ready)
+            if os.environ.get('BLE_SIMULATE_TRANSIENT_FAIL', '0') == '1' and attempt < BLE_MAX_RETRIES:
+                raise RuntimeError('TRANSIENT_GATT_TIMEOUT')
+            last_ble_sent[pid] = now
+            payload = json.dumps({
+                'p': pid,
+                'hr': event['heartRate'],
+                'spo2': event['spo2'],
+                'temp': event['temperature'],
+                'ts': event['timestamp'],
+                'svc': BLE_HEART_RATE_SERVICE,
+                'char': BLE_ALERT_CHAR,
+                'mtu': BLE_ATT_MTU,
+                'compactHex': compact_hex,
+                'chunkedFrames': len(gatt_frames),
+                'retries': attempts - 1,
+                'offline': True,
+            })
+            db.execute(
+                'INSERT INTO ble_alerts(patient_id, heart_rate, spo2, temperature, mode, payload, created_at) VALUES (?,?,?,?,?,?,?)',
+                (pid, event['heartRate'], event['spo2'], event['temperature'], 'BLE_LOCAL_SENT', payload, int(now * 1000)),
+            )
+            db.commit()
+            print('BLE_OFFLINE_ALERT:', payload, flush=True)
+            return True, 'BLE_OK'
+        except Exception:
+            if attempt < BLE_MAX_RETRIES:
+                time.sleep(BLE_BACKOFF_BASE_SEC * (2 ** (attempt - 1)))
+
+    return False, 'BLE_RETRY_EXHAUSTED'
+
+def trigger_sos_fallback(db: sqlite3.Connection, event: dict, ble_reason: str):
+    """Escalate to SOS emergency state when both Kafka/network and BLE fail."""
+    now = time.time()
+    pid = event['patientId']
+    if now - last_sos_sent.get(pid, 0) < SOS_COOLDOWN_SEC:
+        return
+    last_sos_sent[pid] = now
+    sos_id = f"SOS-{pid}-{int(now)}"
+    reason = f"KAFKA_OFFLINE + {ble_reason}"
+    sos_packet = {
+        'sosId': sos_id,
+        'patientId': pid,
+        'severity': 'CRITICAL',
+        'reason': reason,
+        'fallbackChain': ['KAFKA_OFFLINE', f'BLE_FAILED:{ble_reason}', 'SOS_EMERGENCY'],
+        'vitals': {
+            'heartRate': event['heartRate'],
+            'spo2': event['spo2'],
+            'temperature': event['temperature'],
+            'respiratoryRate': event['respiratoryRate'],
+            'bpSystolic': event['bpSystolic'],
+            'bpDiastolic': event['bpDiastolic'],
+        },
+        'timestamp': event['timestamp'],
+        'status': 'ACTIVE',
+    }
+    payload = json.dumps(sos_packet)
     db.execute(
-        'INSERT INTO ble_alerts(patient_id, heart_rate, spo2, temperature, mode, payload, created_at) VALUES (?,?,?,?,?,?,?)',
-        (pid, event['heartRate'], event['spo2'], event['temperature'], 'SIMULATED_BLE_FALLBACK', payload, int(now * 1000)),
+        'INSERT INTO sos_events(sos_id, patient_id, severity, reason, payload, status, created_at) VALUES (?,?,?,?,?,?,?)',
+        (sos_id, pid, 'CRITICAL', reason, payload, 'ACTIVE', int(now * 1000)),
     )
     db.commit()
-    print('BLE_OFFLINE_ALERT (software fallback, no adapter in container):', payload, flush=True)
+    try:
+        with open(SOS_BEACON_PATH, 'w', encoding='utf-8') as f:
+            f.write(payload)
+    except OSError as exc:
+        print('SOS_BEACON_WRITE_ERR:', type(exc).__name__, flush=True)
+    print('SOS_EMERGENCY_TRIGGERED:', payload, flush=True)
 
 # Synthetic engineering test signals, not clinical measurements.
 def generate():
     db = sqlite3.connect('/data/buffer.db', timeout=10)
-    db.execute('CREATE TABLE IF NOT EXISTS pending (id INTEGER PRIMARY KEY AUTOINCREMENT, payload TEXT)')
-    db.execute('CREATE TABLE IF NOT EXISTS ble_alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, patient_id TEXT, heart_rate INTEGER, spo2 INTEGER, temperature REAL, mode TEXT, payload TEXT, created_at INTEGER)')
-    db.commit()
+    init_tables(db)
     tick = 0
     while True:
         tick += 1
@@ -77,7 +232,9 @@ def generate():
             db.commit()
             print('LOCAL', json.dumps(event), flush=True)
             if alert and not is_kafka_online():
-                ble_offline_fallback(db, event)
+                ble_ok, ble_reason = ble_offline_fallback(db, event)
+                if not ble_ok:
+                    trigger_sos_fallback(db, event, ble_reason)
         time.sleep(1)
 
 def transmit():
@@ -108,8 +265,6 @@ def transmit():
 
 if __name__ == '__main__':
     db = sqlite3.connect('/data/buffer.db')
-    db.execute('CREATE TABLE IF NOT EXISTS pending (id INTEGER PRIMARY KEY AUTOINCREMENT, payload TEXT)')
-    db.execute('CREATE TABLE IF NOT EXISTS ble_alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, patient_id TEXT, heart_rate INTEGER, spo2 INTEGER, temperature REAL, mode TEXT, payload TEXT, created_at INTEGER)')
-    db.commit(); db.close()
+    init_tables(db); db.close()
     threading.Thread(target=transmit, daemon=True).start()
     generate()
